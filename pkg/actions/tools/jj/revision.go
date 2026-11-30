@@ -150,7 +150,7 @@ func stripDisplayQuotes(s string) string {
 //	def456 (another message)
 func ActionRecentCommits(limit int) carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		return actionExecJJ("log", "--no-graph", "--template", `commit_id.shortest() ++ " " ++ description.first_line() ++ "\n"`, "--limit", fmt.Sprintf("%d", limit))(func(output []byte) carapace.Action {
+		return actionExecJJ("log", "--no-graph", "--template", `commit_id.short() ++ " " ++ description.first_line() ++ "\n"`, "--limit", fmt.Sprintf("%d", limit))(func(output []byte) carapace.Action {
 			vals := parseDescribedLines(output)
 			if len(vals) == 0 {
 				return carapace.ActionValues()

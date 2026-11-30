@@ -193,8 +193,8 @@ func TestActionRevsetAliasesEmpty(t *testing.T) {
 // and differ between runs. Need to either use exact IDs from fixture state or
 // adjust test to verify structure/style without specific values.
 
-// TODO(fixture): TestActionRecentCommits - shortest commit IDs are non-deterministic
-// and differ between runs. Same issue as TestActionChangeIds.
+// TODO(fixture): TestActionRecentCommits - short commit IDs are non-deterministic
+// and differ between runs in fixture tests.
 
 func TestActionWorkspaces(t *testing.T) {
 	sandbox.Action(t, ActionWorkspaces)(func(s *sandbox.Sandbox) {
