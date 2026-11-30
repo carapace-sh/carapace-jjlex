@@ -91,41 +91,25 @@ func ActionRevsets(opts RevOpts) carapace.Action {
 		}
 
 		if ctx.InRemoteSymbol {
-			// Completing after @ in a name@... expression.
-			// This could be a remote name (e.g. "main@origin") or
-			// a workspace name (e.g. "other@").
-			// Strip the remote/workspace part from the prefix so actions filter correctly.
+			// Completing after @ in a name@... expression: offer remote names only.
 			if ctx.PartialRemote != "" {
 				prefix = c.Value[:len(c.Value)-len(ctx.PartialRemote)]
 			} else if ctx.StringQuote != 0 {
-				// String literal remote (e.g. main@"ori) — a quoted remote
-				// name is a symbol reference, so offer remotes/workspaces
-				// with the opening quote as prefix and closing quote as suffix.
 				quote := string(ctx.StringQuote)
-				remoteAction := carapace.Batch(
-					ActionRemotes(),
-					ActionWorkspaces(),
-				).ToA().Prefix(quote).Suffix(quote).NoSpace()
+				remoteAction := ActionRemotes().Prefix(quote).Suffix(quote).NoSpace()
 
 				if ctx.PostfixOpStart > 0 {
 					return mergeWithPostfix(remoteAction, ctx)
 				}
 				return remoteAction
 			} else {
-				// Bare @ with no text yet (e.g. "main@")
 				atIdx := strings.LastIndex(c.Value, "@")
 				if atIdx >= 0 {
 					prefix = c.Value[:atIdx+1]
 				}
 			}
-			remoteAction := carapace.Batch(
-				ActionRemotes(),
-				ActionWorkspaces(),
-			).ToA().Prefix(prefix).NoSpace()
+			remoteAction := ActionRemotes().Prefix(prefix).NoSpace()
 
-			// When the partial remote name ends with trailing -/+ that are
-			// postfix operators (e.g. "fix/book-mark@origin-"), also offer
-			// ancestor/descendant completions.
 			if ctx.PostfixOpStart > 0 {
 				return mergeWithPostfix(remoteAction, ctx)
 			}
