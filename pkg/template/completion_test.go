@@ -815,3 +815,31 @@ func assertHasOperator(t *testing.T, ctx *CompletionContext, op string) {
 	}
 	t.Errorf("expected operator %q in ValidOperators, got %v", op, ctx.ValidOperators)
 }
+
+func TestCompletionSelfTypeWorkspaceRef(t *testing.T) {
+	ctx := ParseForCompletion("self.", "WorkspaceRef")
+	if ctx.MethodType != "WorkspaceRef" {
+		t.Fatalf("expected MethodType WorkspaceRef, got %q", ctx.MethodType)
+	}
+}
+
+func TestCompletionWorkspaceRefKeywordType(t *testing.T) {
+	ctx := ParseForCompletion("name.", "WorkspaceRef")
+	if ctx.MethodType != "RefSymbol" {
+		t.Fatalf("expected MethodType RefSymbol for WorkspaceRef keyword name, got %q", ctx.MethodType)
+	}
+}
+
+func TestCompletionWorkspaceRefTargetKeyword(t *testing.T) {
+	ctx := ParseForCompletion("target.", "WorkspaceRef")
+	if ctx.MethodType != "Commit" {
+		t.Fatalf("expected MethodType Commit for WorkspaceRef keyword target, got %q", ctx.MethodType)
+	}
+}
+
+func TestCompletionSelfTypeDefaultCommit(t *testing.T) {
+	ctx := ParseForCompletion("self.")
+	if ctx.MethodType != "Commit" {
+		t.Fatalf("expected MethodType Commit by default, got %q", ctx.MethodType)
+	}
+}

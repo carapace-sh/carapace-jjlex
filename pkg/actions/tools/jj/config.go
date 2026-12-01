@@ -221,7 +221,7 @@ func ActionConfigValues(config string) carapace.Action {
 		case "revset-aliases", "revsets":
 			return ActionRevsets(RevOpts{}.Default())
 		case "template-aliases", "templates":
-			return ActionTemplates()
+			return ActionConfigListTemplates()
 		}
 		return carapace.ActionValues()
 	})

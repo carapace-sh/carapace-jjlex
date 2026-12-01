@@ -2,13 +2,21 @@ package template
 
 // ParseForCompletion parses a partial template expression and returns a
 // CompletionContext describing what is expected at the end of the input.
-func ParseForCompletion(input string) *CompletionContext {
+// The optional selfType configures the top-level self type (default: Commit).
+func ParseForCompletion(input string, selfType ...string) *CompletionContext {
+	self := "Commit"
+	if len(selfType) > 0 && selfType[0] != "" {
+		self = selfType[0]
+	}
+
 	cursor := len(input)
 	p := &compParser{
-		input:  input,
-		pos:    0,
-		cursor: cursor,
-		ctx:    &CompletionContext{},
+		input:        input,
+		pos:          0,
+		cursor:       cursor,
+		ctx:          &CompletionContext{},
+		selfType:     self,
+		selfKeywords: SelfKeywords(self),
 	}
 	p.skipWS()
 	p.parseTemplateComp()
@@ -44,6 +52,8 @@ type compParser struct {
 	currentType       string
 	lambdaParamTypes  map[string]string
 	pendingLambdaType string
+	selfType          string
+	selfKeywords      map[string]string
 }
 
 type funcParseState struct {

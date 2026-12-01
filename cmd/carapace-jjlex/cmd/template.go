@@ -48,10 +48,10 @@ func init() {
 	rootCmd.AddCommand(templateCompleteCmd)
 
 	carapace.Gen(templateCmd).PositionalCompletion(
-		jj.ActionTemplates(),
+		jj.ActionCommitTemplates(),
 	)
 
 	carapace.Gen(templateCompleteCmd).PositionalCompletion(
-		jj.ActionTemplates(),
+		jj.ActionCommitTemplates(),
 	)
 }
