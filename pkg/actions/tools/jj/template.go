@@ -139,7 +139,7 @@ func ActionConfigListTemplates() carapace.Action {
 	})
 }
 
-func actionConfigListTemplate(ctx *template.CompletionContext, value string) carapace.Action {
+func actionTemplateContext(ctx *template.CompletionContext, value string, expression carapace.Action) carapace.Action {
 	prefix := value[:len(value)-len(ctx.PartialIdent)]
 	if ctx.StringQuote != 0 {
 		prefix = value[:len(value)-len(ctx.PartialString)]
@@ -164,7 +164,7 @@ func actionConfigListTemplate(ctx *template.CompletionContext, value string) car
 		}
 		batch := carapace.Batch(carapace.ActionValues(tokens...).Prefix(prefix))
 		if expectsTemplateToken(ctx, template.ExpectedExpression) {
-			batch = append(batch, actionConfigListTemplateExpression().Prefix(prefix))
+			batch = append(batch, expression.Prefix(prefix))
 		}
 		if expectsTemplateToken(ctx, template.ExpectedOperator) {
 			batch = append(batch, ActionTemplateOperators().NoSpace().Prefix(prefix))
@@ -176,12 +176,12 @@ func actionConfigListTemplate(ctx *template.CompletionContext, value string) car
 	}
 	if expectsTemplateToken(ctx, template.ExpectedExpression) && expectsTemplateToken(ctx, template.ExpectedOperator) {
 		return carapace.Batch(
-			actionConfigListTemplateExpression(),
+			expression,
 			ActionTemplateOperators(),
 		).ToA().NoSpace().Prefix(prefix)
 	}
 	if expectsTemplateToken(ctx, template.ExpectedExpression) {
-		return actionConfigListTemplateExpression().Prefix(prefix)
+		return expression.Prefix(prefix)
 	}
 	if expectsTemplateToken(ctx, template.ExpectedOperator) {
 		return ActionTemplateOperators().NoSpace().Prefix(prefix)
@@ -198,7 +198,11 @@ func actionConfigListTemplate(ctx *template.CompletionContext, value string) car
 	if expectsTemplateToken(ctx, template.ExpectedLambdaClose) {
 		return carapace.ActionValues("|").Prefix(prefix)
 	}
-	return actionConfigListTemplateExpression().Prefix(prefix)
+	return expression.Prefix(prefix)
+}
+
+func actionConfigListTemplate(ctx *template.CompletionContext, value string) carapace.Action {
+	return actionTemplateContext(ctx, value, actionConfigListTemplateExpression())
 }
 
 func actionConfigListTemplateExpression() carapace.Action {
@@ -252,84 +256,7 @@ func actionTemplates(self string) carapace.Action {
 	}
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
 		ctx := template.ParseForCompletion(c.Value, string(self))
-
-		// Compute the prefix: everything before the partial identifier or
-		// string content being typed. Sub-actions filter against c.Value,
-		// so we need to strip this prefix before invoking them and
-		// re-attach it to the completion values.
-		prefix := c.Value[:len(c.Value)-len(ctx.PartialIdent)]
-		if ctx.StringQuote != 0 {
-			prefix = c.Value[:len(c.Value)-len(ctx.PartialString)]
-		}
-
-		if ctx.InPattern {
-			return actionForTemplatePatternValue(ctx).Prefix(prefix)
-		}
-
-		if ctx.MethodType != "" {
-			return ActionTemplateTypeMethods(ctx.MethodType).Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedMapArrow) || expectsTemplateToken(ctx, template.ExpectedClosingBrace) {
-			// Inside a map literal: { template => template }
-			var tokens []string
-			if expectsTemplateToken(ctx, template.ExpectedMapArrow) {
-				tokens = append(tokens, "=>")
-			}
-			if expectsTemplateToken(ctx, template.ExpectedComma) {
-				tokens = append(tokens, ",")
-			}
-			if expectsTemplateToken(ctx, template.ExpectedClosingBrace) {
-				tokens = append(tokens, "}")
-			}
-			batch := carapace.Batch(carapace.ActionValues(tokens...).Prefix(prefix))
-			if expectsTemplateToken(ctx, template.ExpectedExpression) {
-				batch = append(batch, actionTemplateExpression(ctx, self).Prefix(prefix))
-			}
-			if expectsTemplateToken(ctx, template.ExpectedOperator) {
-				batch = append(batch, ActionTemplateOperators().NoSpace().Prefix(prefix))
-			}
-			return batch.ToA()
-		}
-
-		if ctx.Function != nil {
-			return actionForTemplateFunctionArg(ctx).Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedExpression) && expectsTemplateToken(ctx, template.ExpectedOperator) {
-			// Both expression and operator are valid - combine both actions
-			batch := carapace.Batch(
-				actionTemplateExpression(ctx, self),
-				ActionTemplateOperators(),
-			)
-			return batch.ToA().NoSpace().Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedExpression) {
-			return actionTemplateExpression(ctx, self).Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedOperator) {
-			return ActionTemplateOperators().NoSpace().Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedClosingParen) {
-			return carapace.ActionValues(")").Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedComma) {
-			return carapace.ActionValues(",").Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedEquals) {
-			return carapace.ActionValues("=").Prefix(prefix)
-		}
-
-		if expectsTemplateToken(ctx, template.ExpectedLambdaClose) {
-			return carapace.ActionValues("|").Prefix(prefix)
-		}
-
-		return actionTemplateExpression(ctx, self).Prefix(prefix)
+		return actionTemplateContext(ctx, c.Value, actionTemplateExpression(ctx, self))
 	})
 }
 
