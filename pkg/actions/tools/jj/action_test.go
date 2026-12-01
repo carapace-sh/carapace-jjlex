@@ -558,14 +558,14 @@ func TestActionTemplateTypeMethodsWorkspaceRef(t *testing.T) {
 func TestActionTemplatesMapStart(t *testing.T) {
 	prefix := `json({`
 	sandbox.Action(t, func() carapace.Action {
-		return ActionTemplates()
+		return ActionCommitTemplates()
 	})(func(s *sandbox.Sandbox) {
 		s.Run(`json({`).Expect(carapace.Batch(
 			carapace.ActionValues("=>", ",", "}").Prefix(prefix),
 			carapace.Batch(
 				ActionTemplateFunctions(),
 				ActionCommitKeywords(),
-				carapace.ActionValuesDescribed("self", "Current context object (Commit in jj log)").Uid("jj", "template-keyword", "name", "self"),
+				carapace.ActionValuesDescribed("self", "Current context object (Commit)").Uid("jj", "template-keyword", "name", "self"),
 				ActionStringPatterns().Suffix(":"),
 			).ToA().NoSpace().Prefix(prefix),
 			ActionTemplateOperators().NoSpace().Prefix(prefix),
@@ -585,15 +585,36 @@ func TestActionTemplateKeywordArgs(t *testing.T) {
 
 func TestActionTemplatesKeywordArg(t *testing.T) {
 	sandbox.Action(t, func() carapace.Action {
-		return ActionTemplates()
+		return ActionCommitTemplates()
 	})(func(s *sandbox.Sandbox) {
 		s.Run(`fill(bre`).Expect(ActionTemplateKeywordArgs("fill").Suffix("=").Prefix(`fill(`))
 	})
 }
 
+func TestActionTemplatesWorkspaceRef(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action {
+		return ActionWorkspaceRefTemplates()
+	})(func(s *sandbox.Sandbox) {
+		s.Run("").Expect(carapace.Batch(
+			ActionTemplateFunctions(),
+			actionTemplateKeywords("WorkspaceRef"),
+			carapace.ActionValuesDescribed("self", "Current context object (WorkspaceRef)").Uid("jj", "template-keyword", "name", "self"),
+			ActionStringPatterns().Suffix(":"),
+		).ToA().NoSpace())
+	})
+}
+
+func TestActionTemplatesWorkspaceRefSelfMethod(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action {
+		return ActionWorkspaceRefTemplates()
+	})(func(s *sandbox.Sandbox) {
+		s.Run("self.").Expect(ActionTemplateTypeMethods("WorkspaceRef").Prefix("self."))
+	})
+}
+
 func TestActionTemplatesRevsetStringArg(t *testing.T) {
 	sandbox.Action(t, func() carapace.Action {
-		return ActionTemplates()
+		return ActionCommitTemplates()
 	})(func(s *sandbox.Sandbox) {
 		f := fixture.InitT(t, s)
 		f.CommitAdd("a.txt", "a", "first commit")
@@ -607,7 +628,7 @@ func TestActionTemplatesRevsetStringArg(t *testing.T) {
 
 func TestActionTemplatesContainedInStringArg(t *testing.T) {
 	sandbox.Action(t, func() carapace.Action {
-		return ActionTemplates()
+		return ActionCommitTemplates()
 	})(func(s *sandbox.Sandbox) {
 		f := fixture.InitT(t, s)
 		f.CommitAdd("a.txt", "a", "first commit")
@@ -621,7 +642,7 @@ func TestActionTemplatesContainedInStringArg(t *testing.T) {
 
 func TestActionTemplatesRevsetOperatorUnquoted(t *testing.T) {
 	sandbox.Action(t, func() carapace.Action {
-		return ActionTemplates()
+		return ActionCommitTemplates()
 	})(func(s *sandbox.Sandbox) {
 		f := fixture.InitT(t, s)
 		f.CommitAdd("a.txt", "a", "first commit")

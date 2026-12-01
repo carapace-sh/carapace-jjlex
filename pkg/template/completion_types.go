@@ -404,3 +404,49 @@ var commitKeywords = map[string]string{
 	"empty":                "Boolean",
 	"root":                 "Boolean",
 }
+
+// SelfKeywords returns the zero-arg keyword methods available for a template
+// self type. These correspond to 0-arg methods that can be used as top-level
+// keywords (e.g. `name` in a WorkspaceRef template is equivalent to `self.name()`).
+//
+// List-returning methods are excluded to match jj's template keyword behavior.
+func SelfKeywords(typeName string) map[string]string {
+	if typeName == "" {
+		typeName = "Commit"
+	}
+	if keywords, ok := selfKeywords[typeName]; ok {
+		return keywords
+	}
+
+	methods, ok := typeMethods[typeName]
+	if !ok {
+		return nil
+	}
+
+	keywords := make(map[string]string)
+	for name, ret := range methods {
+		if isTemplateKeywordReturn(ret) {
+			keywords[name] = ret
+		}
+	}
+	if len(keywords) == 0 {
+		return nil
+	}
+	return keywords
+}
+
+func isTemplateKeywordReturn(ret string) bool {
+	if ret == "" {
+		return false
+	}
+	if _, ok := listTypeElement(ret); ok {
+		return false
+	}
+	return true
+}
+
+// selfKeywords contains curated/template-specific keyword sets where the
+// generic 0-arg method derivation is not sufficient.
+var selfKeywords = map[string]map[string]string{
+	"Commit": commitKeywords,
+}

@@ -612,7 +612,7 @@ func (p *compParser) parseIdentFuncOrPatternComp() {
 
 	// self keyword
 	if ident == "self" {
-		p.currentType = "Commit"
+		p.currentType = p.selfType
 	}
 
 	// Lambda parameter: resolve to its tracked type
@@ -666,8 +666,9 @@ func (p *compParser) parseIdentFuncOrPatternComp() {
 
 	// Not a pattern — backtrack to base identifier (without dash suffix)
 	// so that "x-y" becomes identifier "x" with "-y" parsed as infix subtraction
-	// Check if it's a commit keyword (e.g. "description" resolves to self.description())
-	if kt, ok := commitKeywords[baseIdent]; ok {
+	// Check if it's a keyword for the current self type (e.g. "description"
+	// resolves to self.description() in Commit templates).
+	if kt, ok := p.selfKeywords[baseIdent]; ok {
 		p.currentType = kt
 	}
 	p.pos = baseIdentEnd

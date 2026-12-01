@@ -59,24 +59,51 @@ func ActionTemplateFunctions() carapace.Action {
 //	change_id (ChangeId of the commit)
 //	description (commit description as String)
 func ActionCommitKeywords() carapace.Action {
-	return carapace.ActionValuesDescribed(
-		"description", "Commit description as String",
-		"change_id", "ChangeId of the commit",
-		"commit_id", "CommitId of the commit",
-		"author", "Signature of the author",
-		"committer", "Signature of the committer",
-		"signature", "Cryptographic signature",
-		"mine", "Whether authored by current user",
-		"current_working_copy", "Whether this is the current working copy",
-		"divergent", "Whether this commit is divergent",
-		"hidden", "Whether this commit is hidden",
-		"change_offset", "Change offset for divergent commits",
-		"immutable", "Whether this commit is immutable",
-		"conflict", "Whether this commit has conflicts",
-		"empty", "Whether this commit modifies no files",
-		"root", "Whether this is the root commit",
-	).Uid("jj", "template-method-commit", "args", "false").
-		Tag("commit keywords")
+	return actionTemplateKeywords("Commit")
+}
+
+// ActionTemplateKeywords completes keyword identifiers available for a template
+// self type (equivalent to self.method() calls).
+func actionTemplateKeywords(self string) carapace.Action {
+	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
+		if self == "" {
+			self = "Commit"
+		}
+		keywords := template.SelfKeywords(string(self))
+		if len(keywords) == 0 {
+			return carapace.ActionValues()
+		}
+
+		type kv struct{ k, v string }
+		pairs := make([]kv, 0, len(keywords))
+		for name, ret := range keywords {
+			pairs = append(pairs, kv{name, templateKeywordDescription(string(self), name, ret)})
+		}
+		slices.SortFunc(pairs, func(a, b kv) int { return strings.Compare(a.k, b.k) })
+		vals := make([]string, 0, len(pairs)*2)
+		for _, pair := range pairs {
+			vals = append(vals, pair.k, pair.v)
+		}
+
+		tag := strings.ToLower(string(self)) + " keywords"
+		action := carapace.ActionValuesDescribed(vals...)
+		if self == "Commit" {
+			// Preserve existing UID for Commit keywords for compatibility.
+			action = action.Uid("jj", "template-method-commit", "args", "false")
+		} else {
+			action = action.Uid("jj", "template-keyword-"+strings.ToLower(string(self)))
+		}
+		return action.Tag(tag)
+	})
+}
+
+func templateKeywordDescription(selfType, name, ret string) string {
+	for _, m := range templateTypeMethods(selfType) {
+		if m.name == name {
+			return m.description
+		}
+	}
+	return ret
 }
 
 // ActionTemplateOperators completes template operators.
@@ -103,14 +130,128 @@ func ActionTemplateOperators() carapace.Action {
 	).Uid("jj", "template-operator").Tag("template operators")
 }
 
-// ActionTemplates completes template expressions with context-awareness
-// using the template completion parser to determine what is expected at the cursor.
-//
-//	if(true, "yes", "no")
-//	change_id.short() ++ "\n"
-func ActionTemplates() carapace.Action {
+// ActionConfigListTemplates completes jj config list template expressions.
+// config list uses custom keywords rather than self methods.
+func ActionConfigListTemplates() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
 		ctx := template.ParseForCompletion(c.Value)
+		return actionConfigListTemplate(ctx, c.Value)
+	})
+}
+
+func actionConfigListTemplate(ctx *template.CompletionContext, value string) carapace.Action {
+	prefix := value[:len(value)-len(ctx.PartialIdent)]
+	if ctx.StringQuote != 0 {
+		prefix = value[:len(value)-len(ctx.PartialString)]
+	}
+
+	if ctx.InPattern {
+		return actionForTemplatePatternValue(ctx).Prefix(prefix)
+	}
+	if ctx.MethodType != "" {
+		return ActionTemplateTypeMethods(ctx.MethodType).Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedMapArrow) || expectsTemplateToken(ctx, template.ExpectedClosingBrace) {
+		var tokens []string
+		if expectsTemplateToken(ctx, template.ExpectedMapArrow) {
+			tokens = append(tokens, "=>")
+		}
+		if expectsTemplateToken(ctx, template.ExpectedComma) {
+			tokens = append(tokens, ",")
+		}
+		if expectsTemplateToken(ctx, template.ExpectedClosingBrace) {
+			tokens = append(tokens, "}")
+		}
+		batch := carapace.Batch(carapace.ActionValues(tokens...).Prefix(prefix))
+		if expectsTemplateToken(ctx, template.ExpectedExpression) {
+			batch = append(batch, actionConfigListTemplateExpression().Prefix(prefix))
+		}
+		if expectsTemplateToken(ctx, template.ExpectedOperator) {
+			batch = append(batch, ActionTemplateOperators().NoSpace().Prefix(prefix))
+		}
+		return batch.ToA()
+	}
+	if ctx.Function != nil {
+		return actionForTemplateFunctionArg(ctx).Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedExpression) && expectsTemplateToken(ctx, template.ExpectedOperator) {
+		return carapace.Batch(
+			actionConfigListTemplateExpression(),
+			ActionTemplateOperators(),
+		).ToA().NoSpace().Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedExpression) {
+		return actionConfigListTemplateExpression().Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedOperator) {
+		return ActionTemplateOperators().NoSpace().Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedClosingParen) {
+		return carapace.ActionValues(")").Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedComma) {
+		return carapace.ActionValues(",").Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedEquals) {
+		return carapace.ActionValues("=").Prefix(prefix)
+	}
+	if expectsTemplateToken(ctx, template.ExpectedLambdaClose) {
+		return carapace.ActionValues("|").Prefix(prefix)
+	}
+	return actionConfigListTemplateExpression().Prefix(prefix)
+}
+
+func actionConfigListTemplateExpression() carapace.Action {
+	return carapace.Batch(
+		ActionTemplateFunctions(),
+		ActionConfigListTemplateKeywords(),
+		ActionStringPatterns().Suffix(":"),
+	).ToA().NoSpace()
+}
+
+// ActionConfigListTemplateKeywords completes keywords for jj config list templates.
+func ActionConfigListTemplateKeywords() carapace.Action {
+	return carapace.ActionValuesDescribed(
+		"name", "Config name, in TOML dotted key format",
+		"overridden", "True if the value is shadowed by other",
+		"path", "Path to the config file",
+		"source", "Source of the value",
+		"value", "Value to be formatted in TOML syntax",
+	).Tag("config list keywords").Uid("jj", "template-keyword-configlist")
+}
+
+// ActionCommitTemplates completes Commit template expressions.
+func ActionCommitTemplates() carapace.Action { return actionTemplates("Commit") }
+
+// ActionWorkspaceRefTemplates completes WorkspaceRef template expressions.
+func ActionWorkspaceRefTemplates() carapace.Action { return actionTemplates("WorkspaceRef") }
+
+// ActionOperationTemplates completes Operation template expressions.
+func ActionOperationTemplates() carapace.Action { return actionTemplates("Operation") }
+
+// ActionCommitRefTemplates completes CommitRef template expressions.
+func ActionCommitRefTemplates() carapace.Action { return actionTemplates("CommitRef") }
+
+// ActionTreeEntryTemplates completes TreeEntry template expressions.
+func ActionTreeEntryTemplates() carapace.Action { return actionTemplates("TreeEntry") }
+
+// ActionTreeDiffEntryTemplates completes TreeDiffEntry template expressions.
+func ActionTreeDiffEntryTemplates() carapace.Action { return actionTemplates("TreeDiffEntry") }
+
+// ActionCommitEvolutionEntryTemplates completes CommitEvolutionEntry template expressions.
+func ActionCommitEvolutionEntryTemplates() carapace.Action {
+	return actionTemplates("CommitEvolutionEntry")
+}
+
+// ActionAnnotationLineTemplates completes AnnotationLine template expressions.
+func ActionAnnotationLineTemplates() carapace.Action { return actionTemplates("AnnotationLine") }
+
+func actionTemplates(self string) carapace.Action {
+	if self == "" {
+		self = "Commit"
+	}
+	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
+		ctx := template.ParseForCompletion(c.Value, string(self))
 
 		// Compute the prefix: everything before the partial identifier or
 		// string content being typed. Sub-actions filter against c.Value,
@@ -143,7 +284,7 @@ func ActionTemplates() carapace.Action {
 			}
 			batch := carapace.Batch(carapace.ActionValues(tokens...).Prefix(prefix))
 			if expectsTemplateToken(ctx, template.ExpectedExpression) {
-				batch = append(batch, actionTemplateExpression(ctx).Prefix(prefix))
+				batch = append(batch, actionTemplateExpression(ctx, self).Prefix(prefix))
 			}
 			if expectsTemplateToken(ctx, template.ExpectedOperator) {
 				batch = append(batch, ActionTemplateOperators().NoSpace().Prefix(prefix))
@@ -158,14 +299,14 @@ func ActionTemplates() carapace.Action {
 		if expectsTemplateToken(ctx, template.ExpectedExpression) && expectsTemplateToken(ctx, template.ExpectedOperator) {
 			// Both expression and operator are valid - combine both actions
 			batch := carapace.Batch(
-				actionTemplateExpression(ctx),
+				actionTemplateExpression(ctx, self),
 				ActionTemplateOperators(),
 			)
 			return batch.ToA().NoSpace().Prefix(prefix)
 		}
 
 		if expectsTemplateToken(ctx, template.ExpectedExpression) {
-			return actionTemplateExpression(ctx).Prefix(prefix)
+			return actionTemplateExpression(ctx, self).Prefix(prefix)
 		}
 
 		if expectsTemplateToken(ctx, template.ExpectedOperator) {
@@ -188,7 +329,7 @@ func ActionTemplates() carapace.Action {
 			return carapace.ActionValues("|").Prefix(prefix)
 		}
 
-		return actionTemplateExpression(ctx).Prefix(prefix)
+		return actionTemplateExpression(ctx, self).Prefix(prefix)
 	})
 }
 
@@ -196,11 +337,12 @@ func expectsTemplateToken(ctx *template.CompletionContext, token template.Expect
 	return slices.Contains(ctx.ExpectedTokens, token)
 }
 
-func actionTemplateExpression(_ *template.CompletionContext) carapace.Action {
+func actionTemplateExpression(_ *template.CompletionContext, self string) carapace.Action {
 	return carapace.Batch(
 		ActionTemplateFunctions(),
-		ActionCommitKeywords(),
-		carapace.ActionValuesDescribed("self", "Current context object (Commit in jj log)").Uid("jj", "template-keyword", "name", "self"),
+		actionTemplateKeywords(self),
+		carapace.ActionValuesDescribed("self", "Current context object ("+string(self)+")").
+			Uid("jj", "template-keyword", "name", "self"),
 		ActionStringPatterns().Suffix(":"),
 	).ToA().NoSpace()
 }
