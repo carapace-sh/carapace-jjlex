@@ -53,6 +53,13 @@ func (t *T) RunOutput(args ...string) string {
 	return out
 }
 
+func (t *T) RunGit(args ...string) {
+	t.t.Helper()
+	if err := t.f.RunGit(args...); err != nil {
+		t.t.Fatalf("git %s: %v", strings.Join(args, " "), err)
+	}
+}
+
 func (t *T) CommitAdd(path, content, message string) {
 	t.t.Helper()
 	if err := t.f.CommitAdd(path, content, message); err != nil {

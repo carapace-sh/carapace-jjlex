@@ -136,6 +136,13 @@ func (f *Fixture) RunOutput(args ...string) (string, error) {
 	return f.jjOutput(args...)
 }
 
+// RunGit runs a raw git command in the fixture repository. Useful for
+// operations jj's CLI cannot express, such as creating bookmarks with names
+// jj's name parser rejects (e.g. "name@" ending in the at operator).
+func (f *Fixture) RunGit(args ...string) error {
+	return f.git(args...)
+}
+
 func (f *Fixture) cmdEnv() []string {
 	return append(os.Environ(), f.Env()...)
 }
