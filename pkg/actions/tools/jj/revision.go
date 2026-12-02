@@ -35,8 +35,13 @@ func ActionHeadCommits(limit int) carapace.Action {
 //	main (last commit message)
 //	feature (another message)
 func ActionLocalBookmarks() carapace.Action {
-	return actionExecJJ("bookmark", "list")(func(output []byte) carapace.Action {
-		vals := parseBookmarkValues(output, false)
+	// A custom template is used instead of the default format so that
+	// display-quoted bookmark names (e.g. "parents(", "gitfakespace@") are
+	// rendered by jj itself and `@` cannot be confused with the
+	// bookmark@remote syntax. `name` yields the display-quoted form, and
+	// the markers match what the default `jj bookmark list` format shows.
+	return actionExecJJ("bookmark", "list", "-T", bookmarkListTemplate(false))(func(output []byte) carapace.Action {
+		vals := parseTabSeparatedLines(output)
 		if len(vals) == 0 {
 			return carapace.ActionValues()
 		}
@@ -49,19 +54,36 @@ func ActionLocalBookmarks() carapace.Action {
 //	main@origin (last commit message)
 //	develop@upstream (another message)
 func ActionRemoteBookmarks(remote string) carapace.Action {
-	args := []string{"bookmark", "list"}
+	args := []string{"bookmark", "list", "-T", bookmarkListTemplate(true)}
 	if remote != "" {
 		args = append(args, "--remote", remote)
 	} else {
 		args = append(args, "--all-remotes")
 	}
 	return actionExecJJ(args...)(func(output []byte) carapace.Action {
-		vals := parseBookmarkValues(output, true)
+		vals := parseTabSeparatedLines(output)
 		if len(vals) == 0 {
 			return carapace.ActionValues()
 		}
 		return carapace.ActionValuesDescribed(vals...).Tag("remote bookmarks").Style(style.Cyan)
 	}).UidF(Uid("remote-bookmark"))
+}
+
+// bookmarkListTemplate returns the template used by ActionLocalBookmarks and
+// ActionRemoteBookmarks. Each line is `<name>\t<description>` where `name` is
+// the bookmark reference (display-quoted by jj, suffixed with `@remote` for
+// remote bookmarks) and `description` matches the default `jj bookmark list`
+// description field including the `(empty)` and `(no description set)`
+// markers.
+// When remoteOnly is true, local bookmark refs (empty `remote`) render as
+// empty lines and are skipped, leaving only remote bookmark refs.
+func bookmarkListTemplate(remoteOnly bool) string {
+	desc := "if(normal_target, if(normal_target.empty(), \"(empty) \") ++ if(normal_target.description(), normal_target.description().first_line(), \"(no description set)\"), \"(conflicted)\")"
+	ref := "name ++ \"\\t\" ++ " + desc
+	if remoteOnly {
+		ref = "if(remote, name ++ \"@\" ++ remote ++ \"\\t\" ++ " + desc + ", \"\")"
+	}
+	return ref + " ++ \"\\n\""
 }
 
 // ActionTags completes tags.
@@ -120,10 +142,7 @@ func parseTagValues(output []byte, raw bool) []string {
 // "parents(" for a bookmark named parents(), this returns the raw name
 // (e.g. parents() so that quoting can be applied at the completion site.
 // Uses name.substr() to bypass jj's display quoting of special characters.
-// ActionLocalBookmarks uses the default jj bookmark list format (which
-// display-quotes special names) and parseBookmarkValues, while this uses
-// a custom template with name.substr() and parseTabSeparatedLines. The
-// two cannot share implementation because the output formats differ.
+// The two cannot share implementation because the output formats differ.
 func actionLocalBookmarksRaw() carapace.Action {
 	return actionExecJJ("bookmark", "list", "-T", "name.substr(0,9999) ++ \"\t\" ++ normal_target.description().first_line() ++ \"\n\"")(func(output []byte) carapace.Action {
 		vals := parseTabSeparatedLines(output)

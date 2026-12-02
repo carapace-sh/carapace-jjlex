@@ -44,6 +44,28 @@ func TestActionLocalBookmarksEmpty(t *testing.T) {
 	})
 }
 
+// Bookmarks whose names jj display-quotes (e.g. ending in "@" which would
+// otherwise be parsed as the bookmark@remote syntax, or "(" which would start
+// a function call) must still be completed as local bookmarks. The names are
+// offered in jj's display-quoted form ("gitfakespace@", "parents(").
+func TestActionLocalBookmarksSpecialNames(t *testing.T) {
+	sandbox.Action(t, ActionLocalBookmarks)(func(s *sandbox.Sandbox) {
+		f := fixture.InitT(t, s)
+
+		f.CommitAdd("a.txt", "a", "first commit")
+		id := f.RunOutput("log", "--no-graph", "-r", "@-", "--template", "commit_id.short()")
+		f.RunGit("branch", "gitfakespace@", id)
+		f.RunGit("branch", "parents(", id)
+		f.Run("git", "import")
+
+		s.Run("").Expect(carapace.ActionValuesDescribed(
+			"\"gitfakespace@\"", "first commit",
+			"\"parents(\"", "first commit",
+		).Style("blue").
+			Tag("local bookmarks"))
+	})
+}
+
 func TestActionTags(t *testing.T) {
 	sandbox.Action(t, ActionTags)(func(s *sandbox.Sandbox) {
 		f := fixture.InitT(t, s)
@@ -145,6 +167,25 @@ func TestActionRemoteBookmarks(t *testing.T) {
 			"second@git", "second commit",
 		).Style(style.Cyan).Tag("remote bookmarks"))
 
+	})
+}
+
+// A git branch whose name ends in "@" (imported into jj as a bookmark) is a
+// local bookmark, and its remote bookmark reference on the tracking remote
+// must be composed with jj's display quoting so it remains valid revset
+// syntax ("gitfakespace@"@git).
+func TestActionRemoteBookmarksSpecialNames(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action { return ActionRemoteBookmarks("") })(func(s *sandbox.Sandbox) {
+		f := fixture.InitT(t, s)
+
+		f.CommitAdd("a.txt", "a", "first commit")
+		id := f.RunOutput("log", "--no-graph", "-r", "@-", "--template", "commit_id.short()")
+		f.RunGit("branch", "gitfakespace@", id)
+		f.Run("git", "import")
+
+		s.Run("").Expect(carapace.ActionValuesDescribed(
+			"\"gitfakespace@\"@git", "first commit",
+		).Style(style.Cyan).Tag("remote bookmarks"))
 	})
 }
 

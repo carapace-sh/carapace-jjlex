@@ -258,38 +258,16 @@ func TestParseTagValues(t *testing.T) {
 	}
 }
 
-func TestParseBookmarkOutput(t *testing.T) {
-	output := "main: qvlkomxp 9a2e553b some commit message\nfeature: numonpmw ad5c8efd another commit\nmain@origin: qvlkomxp 9a2e553b main commit\n"
-	vals := parseBookmarkValues([]byte(output), false)
-	if len(vals) != 4 {
-		t.Fatalf("expected 4 values (2 name/desc pairs), got %d", len(vals))
+func TestParseTabSeparatedLines(t *testing.T) {
+	output := "main\tsome commit message\n\"main@\"\tquoted name\nfeature\tanother commit\n"
+	vals := parseTabSeparatedLines([]byte(output))
+	want := []string{
+		"main", "some commit message",
+		"\"main@\"", "quoted name",
+		"feature", "another commit",
 	}
-	if vals[0] != "main" || vals[1] != "some commit message" {
-		t.Errorf("expected 'main'/'some commit message', got %q/%q", vals[0], vals[1])
-	}
-	if vals[2] != "feature" || vals[3] != "another commit" {
-		t.Errorf("expected 'feature'/'another commit', got %q/%q", vals[2], vals[3])
-	}
-}
-
-func TestParseBookmarkOutputRemoteOnly(t *testing.T) {
-	output := "main: qvlkomxp 9a2e553b local commit\nmain@origin: qvlkomxp 9a2e553b main commit\ndevelop@upstream: numonpmw ad5c8efd dev commit\n"
-	vals := parseBookmarkValues([]byte(output), true)
-	if len(vals) != 4 {
-		t.Fatalf("expected 4 values (2 name/desc pairs), got %d", len(vals))
-	}
-	if vals[0] != "main@origin" || vals[1] != "main commit" {
-		t.Errorf("expected 'main@origin'/'main commit', got %q/%q", vals[0], vals[1])
-	}
-	if vals[2] != "develop@upstream" || vals[3] != "dev commit" {
-		t.Errorf("expected 'develop@upstream'/'dev commit', got %q/%q", vals[2], vals[3])
-	}
-}
-
-func TestParseBookmarkOutputEmpty(t *testing.T) {
-	vals := parseBookmarkValues([]byte(""), false)
-	if len(vals) != 0 {
-		t.Errorf("expected 0 values, got %d", len(vals))
+	if !reflect.DeepEqual(vals, want) {
+		t.Errorf("parseTabSeparatedLines(%q) = %v, want %v", output, vals, want)
 	}
 }
 

@@ -1,15 +1,7 @@
 package jj
 
 import (
-	"fmt"
-	"regexp"
 	"strings"
-)
-
-var (
-	rLocal    = regexp.MustCompile(`^(?P<bookmark>[^@: ]+): (?P<changeid>[^ ]+) (?P<commitid>[^ ]+) (?P<description>.*)$`)
-	rRemote   = regexp.MustCompile(`^(?P<bookmark>[^@: ]+)@(?P<remote>[^: ]+): (?P<changeid>[^ ]+) (?P<commitid>[^ ]+) (?P<description>.*)$`)
-	rTracking = regexp.MustCompile(`^  @(?P<remote>[^: ]+): (?P<changeid>[^ ]+) (?P<commitid>[^ ]+) (?P<description>.*)$`)
 )
 
 func parseLines(output []byte) []string {
@@ -51,34 +43,6 @@ func parseTabSeparatedLines(output []byte) []string {
 			desc = parts[1]
 		}
 		vals = append(vals, name, desc)
-	}
-	return vals
-}
-
-func parseBookmarkValues(output []byte, remoteOnly bool) []string {
-	lines := strings.Split(string(output), "\n")
-	vals := make([]string, 0)
-	bookmark := ""
-	for _, line := range lines[:len(lines)-1] {
-		switch {
-		case strings.HasPrefix(line, "  @"):
-			if matches := rTracking.FindStringSubmatch(line); matches != nil {
-				if remoteOnly {
-					vals = append(vals, fmt.Sprintf("%v@%v", bookmark, matches[1]), matches[4])
-				}
-			}
-		default:
-			if matches := rRemote.FindStringSubmatch(line); matches != nil {
-				if remoteOnly {
-					vals = append(vals, fmt.Sprintf("%v@%v", matches[1], matches[2]), matches[5])
-				}
-			} else if matches := rLocal.FindStringSubmatch(line); matches != nil {
-				bookmark = matches[1]
-				if !remoteOnly {
-					vals = append(vals, matches[1], matches[4])
-				}
-			}
-		}
 	}
 	return vals
 }
