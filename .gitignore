@@ -3,4 +3,4 @@ dist
 profile.cov
 grammardiff
 jj.db
-jj.db.gz
+jj.db.zst
