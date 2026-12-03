@@ -12,7 +12,7 @@ Command-line reference for jj (Jujutsu VCS). Argument types: **REVSET** = revisi
 | Command | Description |
 |---------|-------------|
 | `jj git init [--no-colocate]` | Create a new Git-backed repo |
-| `jj git clone <URL> [<DEST>] [--remote <NAME>]` | Clone a Git repo |
+| `jj git clone <URL> [<DEST>] [--remote <NAME>]` | Clone a Git repo (uses the remote's object format — SHA-1 or SHA-256 — unless `--object-hash` is given; jj 0.48+) |
 | `jj git init --git-repo=<PATH>` | Create jj repo from existing Git repo |
 
 ### Status and Information
@@ -78,11 +78,11 @@ See [bookmarks.md](bookmarks.md) for conceptual details.
 |---------|-------------|
 | `jj bookmark list` / `jj b l` | List bookmarks |
 | `jj bookmark create <NAME>` / `jj b c` | Create a bookmark |
-| `jj bookmark move <NAME>` / `jj b m` | Move a bookmark |
+| `jj bookmark move <NAME>` / `jj b m` | Move a bookmark (moves backwards/sideways with a warning; `--allow-backwards` is a deprecated no-op, jj 0.48+) |
 | `jj bookmark delete <NAME>` / `jj b d` | Delete a bookmark |
 | `jj bookmark forget <NAME>` / `jj b f` | Forget a bookmark |
 | `jj bookmark rename <OLD> <NEW>` / `jj b r` | Rename a bookmark |
-| `jj bookmark set <NAME>` / `jj b s` | Create or update a bookmark |
+| `jj bookmark set <NAME>` / `jj b s` | Create or update a bookmark (moves backwards/sideways with a warning; `--allow-backwards` is a deprecated no-op, jj 0.48+) |
 | `jj bookmark advance` / `jj b a` | Advance a bookmark |
 | `jj bookmark track <NAME>` / `jj b t` | Track a remote bookmark |
 | `jj bookmark untrack` | Stop tracking a remote bookmark |
@@ -116,7 +116,7 @@ See [git-compat.md](git-compat.md) for full Git comparison and migration guide.
 | Command | Description |
 |---------|-------------|
 | `jj git fetch [--remote <NAME>]` | Fetch from a Git remote |
-| `jj git push [--all] [--bookmark <NAME>] [--remote <NAME>]` | Push to one or more Git remotes (`--remote` is repeatable, or configure `git.push`) |
+| `jj git push [--all] [--bookmark <NAME>] [--remote <NAME>]` | Push to one or more Git remotes (`--remote` is repeatable, or configure `git.push`). Pushed commits are checked for empty descriptions, missing author/committer, conflicts, and `git.private-commits`; jj 0.48+ applies these checks to `immutable()` commits too. Optional confirmation via `git.confirm-before-push` (jj 0.48+) |
 | `jj git export` | Update underlying Git repo with jj changes |
 | `jj git import` | Update jj with changes from underlying Git repo |
 | `jj git remote add/remove/list/rename/set-url` | Manage Git remotes |
@@ -143,7 +143,7 @@ See [operations.md](operations.md) for conceptual details.
 
 | Command | Description |
 |---------|-------------|
-| `jj workspace add <NAME> [--colocate]/[--no-colocate]` | Add a workspace (colocates by default when the current workspace is colocated and `git.colocate` is true) |
+| `jj workspace add <NAME> [--colocate]/[--no-colocate]` | Add a workspace (colocates by default when the current workspace is colocated and `git.colocate` is true). The new working-copy commit is created on top of the closest immutable ancestor (`heads(::@ & immutable())`, overridable via `revsets.workspace-add`); fails when the current workspace has no working copy (jj 0.48+) |
 | `jj workspace list` | List workspaces |
 | `jj workspace remove <NAME>` | Remove a workspace and its directory from disk (snapshots the working copy before removal); can remove stale workspaces |
 | `jj workspace forget <NAME>` | Stop tracking a workspace (also removes the corresponding Git worktree when one exists) |
@@ -170,7 +170,7 @@ See [config.md](config.md) for all config sections and settings.
 |---------|-------------|
 | `jj sparse list/set/edit/reset` | Manage sparse working copy patterns |
 | `jj bisect run --range <REVSETS> <CMD>` | Find bad revision by bisection |
-| `jj gerrit upload` | Upload changes to Gerrit |
+| `jj gerrit upload` | Upload changes to Gerrit (uploads ancestors not on the remote and requires them to be mutable so a `Change-Id` can be added; jj 0.48+) |
 | `jj util backend name` | Print the commit backend being used |
 | `jj util completion <SHELL>` | Print shell completion script |
 | `jj util config-schema` | Print JSON schema for jj TOML config |
@@ -181,6 +181,7 @@ See [config.md](config.md) for all config sections and settings.
 | `jj util snapshot` | Snapshot working copy if needed |
 | `jj arrange [REVSETS]` | Interactively arrange the commit graph |
 | `jj evolog` / `jj evolution-log` | Show how a change has evolved over time |
+| `jj run <COMMAND> [-- ARGS]...` | Run a command across a set of revisions (`--keep-changes` keeps changes made by a failing command, jj 0.48+) |
 
 ## Arguments Accepting Revsets
 
@@ -202,7 +203,7 @@ Many jj commands accept **REVSET** arguments (see [revsets.md](revsets.md) for f
 | `jj evolog` | `--revisions <REVSETS>` |
 | `jj file annotate/list/search/show` | `--revision <REVSET>` |
 | `jj fix` | `--source <REVSETS>` |
-| `jj interdiff` | `--from <REVSET>`, `--to <REVSET>` |
+| `jj interdiff` | `--from <REVSET>`, `--to <REVSET>` (each may resolve to multiple revisions; jj 0.48+) |
 | `jj log` | `-r <REVSETS>` |
 | `jj metaedit` | `<REVSETS>` |
 | `jj new` | `<REVSETS>`, `--insert-after`, `--insert-before` |
@@ -216,6 +217,7 @@ Many jj commands accept **REVSET** arguments (see [revsets.md](revsets.md) for f
 | `jj split` | `--revision <REVSET>`, `--onto`, `--insert-after`, `--insert-before` |
 | `jj squash` | `--revision <REVSET>`, `--from <REVSETS>`, `--into <REVSET>`, `--onto`, `--insert-after`, `--insert-before` |
 | `jj tag list/set` | `--revision <REVSETS>` |
+| `jj run` | `--revision <REVSETS>` |
 | `jj workspace add` | `--revision <REVSETS>` |
 
 

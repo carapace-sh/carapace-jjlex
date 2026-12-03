@@ -713,6 +713,13 @@ func TestMethodReturnTypeOptionDelegation(t *testing.T) {
 	if rt := globalFunctionReturnType("revset"); rt != "List<Commit>" {
 		t.Errorf("expected List<Commit> for revset, got %q", rt)
 	}
+	// with() (jj 0.48.0+) returns the lambda body's type, unknown statically.
+	if rt := globalFunctionReturnType("with"); rt != "" {
+		t.Errorf("expected empty return type for with, got %q", rt)
+	}
+	if _, ok := typeMethods["AnnotationLine"]["hunk_index"]; !ok {
+		t.Error("expected AnnotationLine.hunk_index method to be defined (jj 0.48.0+)")
+	}
 }
 
 // --- Helpers ---

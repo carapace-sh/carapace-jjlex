@@ -77,6 +77,9 @@ var defaultCorpus = corpus{
 		`self.working_copies().map(|w| w.current_workspace())`,
 		`self.bookmarks().map(|b| b.added_targets().first().get(0))`,
 		`self.contained_in(revset="mine()")`,
+		`with("a", |x| x ++ "b")`,
+		`with(description, commit_id, |desc, id| desc ++ id)`,
+		`with("a", "b", |x, y| x ++ y)`,
 	},
 	"revset": []string{
 		"all()",

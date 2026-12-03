@@ -143,3 +143,15 @@ jj config set --repo gerrit.review-url <reviewUrl>
 
 This causes `jj gerrit upload` to use `Link` trailers in the format `<reviewUrl>/id/I<changeid>`.
 
+There is also a `format_gerrit_link_trailer(commit)` template alias that creates the "Link" trailer directly.
+
+### Upload Behavior (jj 0.48+)
+
+`jj gerrit upload` uploads the ancestors of the given revisions that are not on the remote (instead of their mutable ancestors). It fails if any of them are immutable, since they need to be rewritten to add a `Change-Id` trailer. Revisions already on the remote are no longer rejected as immutable.
+
+Signing follows `revsets.git-sign-on-push`: upload versions are signed after adding Gerrit trailers and updating parents, leaving local commits unchanged. Each upload attempt signs the selected commits again, including retries after a failure.
+
+## Push Safety and Confirmation
+
+`jj git push` validates pushed commits (empty descriptions, missing author/committer, conflicts, `git.private-commits`); jj 0.48+ also checks `immutable()` commits. Optional confirmation is configured via `git.confirm-before-push` (`always`, `never`, `on-multiple`; default `never`). See [bookmarks.md](bookmarks.md).
+

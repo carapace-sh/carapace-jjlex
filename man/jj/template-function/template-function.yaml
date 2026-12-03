@@ -31,9 +31,11 @@ json: |
 revset: |
   `revset(revset)`: Evaluates the given revset and returns the matching commits as `List<Commit>`. The revset is evaluated once during template parsing if it resolves to a constant string; queries built from values that are only known at runtime (e.g. `self.change_id()`) are evaluated per call.
 if: |
-  `if(condition, then, [else])`: Conditional evaluation — returns `then` if `condition` is truthy, otherwise `else`.
+  `if(condition, then, [else])`: Conditional evaluation — returns `then` if `condition` is truthy, otherwise `else`. If `then` and `else` share the same type, the expression evaluates to that type; otherwise the result is `Any` (jj 0.48+).
 try: |
-  `try(expr, [fallback...])`: Evaluate each expression in order and return the first successful result. Suppresses runtime errors (but lets parsing errors like type errors pass through).
+  `try(expr, [fallback...])`: Evaluate each expression in order and return the first successful result. Suppresses runtime errors (but lets parsing errors like type errors pass through). If all arguments share the same type, the expression evaluates to that type; otherwise the result is `Any` (jj 0.48+).
+with: |
+  `with(values..., |names...| body)`: Binds each value expression to its respective lambda parameter, returning the lambda evaluated with the new name bindings (jj 0.48+). The value expressions are re-evaluated at every use, like temporary template aliases with local scoping.
 coalesce: |
   `coalesce(content...)`: Return the first non-empty content from the arguments.
 concat: |

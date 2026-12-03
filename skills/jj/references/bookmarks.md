@@ -21,8 +21,10 @@ jj bookmark set feature -r <rev>    # Create or update bookmark at revision
 ```bash
 jj bookmark move feature            # Move to @ (default target)
 jj bookmark move feature --to <rev> # Move to specific revision
-jj bookmark move feature --allow-backwards  # Allow backward/sideways move
+jj bookmark move feature --allow-backwards  # Deprecated no-op (jj 0.48+)
 ```
+
+jj 0.48+ always allows moving bookmarks backwards or sideways; such moves print a warning instead of failing. The `--allow-backwards` flag is deprecated and does nothing.
 
 ### Deleting and Forgetting
 
@@ -50,7 +52,7 @@ jj bookmark advance feature         # Advance bookmark toward @
 jj bookmark advance feature --to <rev>  # Advance to specific revision
 ```
 
-`advance` moves a bookmark forward (toward descendants) but not backward or sideways, unless `--allow-backwards` is used. The default target is `revsets.bookmark-advance-to` (typically `@`).
+`advance` moves a bookmark forward (toward descendants) but not backward or sideways. The default target is `revsets.bookmark-advance-to` (typically `@`).
 
 ### Renaming
 
@@ -100,3 +102,9 @@ See [revsets.md](revsets.md) for full revset syntax. Key bookmark-related functi
 ## Multi-Remote Push (jj 0.46.0+)
 
 `jj git push` can target several remotes at once: pass the repeatable `--remote <pattern>` flag (patterns accepted) or configure defaults via `git.push` (a string pattern or array of patterns). Note that in non-colocated workspaces, fetch and push no longer update remote-tracking Git refs — `jj git export` reflects changes in the underlying Git repo.
+
+## Pushing Bookmarks Safely
+
+Before moving, creating, or deleting a remote bookmark, `jj git push` validates the commits being pushed: it rejects commits with empty descriptions, missing author/committer, conflicts, or commits matched by `git.private-commits` (pass `--allow-private` to skip that check). Commits already on the remote being pushed to are not checked. jj 0.48+ applies these checks to `immutable()` commits as well.
+
+Optional confirmation before applying changes to a remote is configured via `git.confirm-before-push` (`always`, `never`, or `on-multiple`; default `never`) (jj 0.48+).
