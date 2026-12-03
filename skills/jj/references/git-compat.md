@@ -88,7 +88,7 @@ jj uses Git as its storage backend and provides seamless interoperability. This 
 | List | `git branch` | `jj bookmark list` / `jj b l` |
 | Create | `git branch <name> <rev>` | `jj bookmark create <name> -r <rev>` |
 | Move forward | `git branch -f <name> <rev>` | `jj bookmark move <name> --to <rev>` |
-| Move backward | `git branch -f <name> <rev>` | `jj bookmark move <name> --to <rev> --allow-backwards` |
+| Move backward | `git branch -f <name> <rev>` | `jj bookmark move <name> --to <rev>` (warns on backward/sideways move; jj 0.48+) |
 | Delete | `git branch -d <name>` | `jj bookmark delete <name>` |
 | Start new branch | `git switch -c topic main` | `jj new main` |
 | Merge branch A into current | `git merge A` | `jj new @ A` |

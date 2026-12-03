@@ -102,6 +102,7 @@ var typeMethods = map[string]map[string]templateMethod{
 		"line_number":          {Return: "Integer", NoArgs: true},
 		"original_line_number": {Return: "Integer", NoArgs: true},
 		"first_line_in_hunk":   {Return: "Boolean", NoArgs: true},
+		"hunk_index":           {Return: "Integer", NoArgs: true},
 	},
 	"AnyList": {
 		"join": {Return: "Template", NoArgs: true},
@@ -378,6 +379,7 @@ var globalFuncTypes = map[string]string{
 	"revset":              "List<Commit>",
 	"git_web_url":         "String",
 	"replace":             "Template",
+	"with":                "",
 }
 
 // commitKeywords maps Commit zero-arg method names to their return types.

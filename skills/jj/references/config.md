@@ -50,6 +50,11 @@ editor = "code -w"
 --when.environments = ["CI=true"]
 [--scope.ui]
 paginate = "never"
+
+[[--scope]]
+--when.commit-backends = ["git"]
+[--scope.ui]
+paginate = "never"
 ```
 
 ### Available Conditions
@@ -62,6 +67,7 @@ paginate = "never"
 | `--when.commands` | Subcommands by prefix (e.g., `["diff", "log"]`) |
 | `--when.platforms` | Platform: `windows`, `linux`, `macos`, `unix`, etc. |
 | `--when.environments` | Environment variable values |
+| `--when.commit-backends` | Commit backend name (case-sensitive, as printed by `jj util backend name`); never matches outside a repository (jj 0.48+) |
 
 
 ## Diff Editor Settings
@@ -95,6 +101,23 @@ Applies to commands that edit diffs: `jj diffedit`, `jj split`.
 
 `ui.editor` now supports `$path` and `$line` substitution variables, e.g. `ui.editor = ["emacs", "+$line", "$path"]`.
 
+## Notable Settings (v0.48.0)
+
+| Setting | Description |
+|---------|-------------|
+| `revsets.workspace-add` | Default parents for the working-copy commit created by `jj workspace add` (default `heads(::@ & immutable())`) |
+| `git.confirm-before-push` | Ask for confirmation before `jj git push` applies changes: `always`, `never`, or `on-multiple` (default `never`) |
+| `revsets.git-sign-on-push` | Replaces boolean `git.sign-on-push`: a revset of commits to sign on `jj git push` / `jj gerrit upload`, e.g. `"~signed() & mine()"` |
+| `git.object-hash` | Object hash for new repos (`sha1`/`sha256`); `jj git clone` now prefers the remote repository's hash automatically (jj 0.48+) |
+
+Graph lines in `jj log`/`jj evolog`/`jj op log`/`jj op show`/`jj op diff` can now be colored via `[colors]` labels `graph line0` .. `graph line11` (a graph with more lines wraps around). Node symbols also receive the `graph` and line labels; the labels have no color by default:
+
+```toml
+[colors]
+"graph line0" = "red"
+"graph line1" = "green"
+"graph line2" = "yellow"
+```
 
 ## Removed Config Options
 

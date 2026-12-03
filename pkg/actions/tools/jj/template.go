@@ -44,6 +44,7 @@ func ActionTemplateFunctions() carapace.Action {
 			"git_web_url", "Convert git URL to HTTPS browse URL",
 			"replace", "Replace matches using pattern",
 			"try", "First successful result, suppresses runtime errors",
+			"with", "Bind values to lambda name bindings",
 		).Uid("jj", "template-function", "args", "true")
 
 		return carapace.Batch(noArgs, withArgs.Suffix("(")).ToA()
@@ -319,7 +320,7 @@ func isRevsetStringFunction(fn *template.FunctionContext) bool {
 
 // templateKeywordArgs returns the keyword arguments available for a template
 // global function. Only functions registered with expect_named_arguments in
-// jj v0.47.0 (cli/src/template_builder.rs, cli/src/commit_templater.rs) accept
+// jj v0.48.0 (cli/src/template_builder.rs, cli/src/commit_templater.rs) accept
 // keyword arguments; the other optional parameters are positional only (e.g.
 // hyperlink fallback, if else, config name, revset query).
 func templateKeywordArgs(funcName string) []keywordArg {
@@ -646,6 +647,7 @@ func templateTypeMethods(typeName string) []templateMethod {
 			{"line_number", "Line number as Integer", true},
 			{"original_line_number", "Original line number as Integer", true},
 			{"first_line_in_hunk", "Whether this is the first line in a hunk", true},
+			{"hunk_index", "0-based hunk index", true},
 		}
 	case "CommitEvolutionEntry":
 		return []templateMethod{

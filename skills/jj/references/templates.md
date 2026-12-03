@@ -64,8 +64,9 @@ json({"commit_id" => commit_id, "tags" => tags})
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `if(condition, then, [else])` | Any | Conditional evaluation |
-| `try(expr, [fallback...])` | Any | First successful result, suppresses runtime errors |
+| `if(condition, then, [else])` | Any | Conditional evaluation; if `then`/`else` share the same type, the result has that type (jj 0.48+), otherwise `Any` |
+| `try(expr, [fallback...])` | Any | First successful result, suppresses runtime errors; all-same-type arguments keep that type (jj 0.48+) |
+| `with(values..., \|names...\| body)` | Any | Binds each value to its lambda parameter (jj 0.48+); values are re-evaluated at every use, like temporary aliases |
 | `coalesce(content...)` | Template | First non-empty content |
 | `concat(content...)` | Template | Concatenate all |
 | `join(separator, content...)` | Template | Insert separator between items |
@@ -84,6 +85,29 @@ Replace matches using a lambda with `RegexCaptures`:
 - `.get(index)` — access capture groups
 - `.name(name)` — access named groups
 - `.len()` — number of captures
+
+### Name Bindings
+
+```javascript
+with(values..., |names...| body)
+```
+
+jj 0.48+ binds each value expression to its respective lambda parameter:
+
+```javascript
+with(description, commit_id, |desc, id| desc.first_line() ++ " (" ++ id.short() ++ ")")
+```
+
+Values are re-evaluated at every use of the bound names (no caching), so this behaves like temporary template aliases with local scoping.
+
+### Redacted Templates
+
+Built-in template aliases for sharing log output in bug reports (descriptions replaced with `(redacted)`, user/bookmark/tag/workspace names replaced by stable hashed labels such as `user-0a1b`):
+
+```bash
+jj log -T builtin_log_redacted
+jj op log -T builtin_op_log_redacted
+```
 
 
 ### Optional Named Arguments

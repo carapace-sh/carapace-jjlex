@@ -572,6 +572,9 @@ var templateSuccessCases = []string{
 	`revset("mine()").map(|c| c.description().first_line()).join("\n")`,
 	// TreeEntry/TreeValue list methods (jj 0.46.0+/0.47.0+)
 	`diff.files().map(|e| e.added_values().filter(|v| v.executable()).join(",")).join("\n")`,
+	// with() name bindings (jj 0.48.0+)
+	`with(description, commit_id, |desc, id| desc.first_line() ++ " " ++ id.short())`,
+	`with(label("x", "y"), |content| content ++ "!")`,
 	// Empty template (valid per jj grammar: program = SOI ~ template? ~ EOI)
 	"",
 	// Whitespace-only template

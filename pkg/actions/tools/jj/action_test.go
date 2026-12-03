@@ -483,6 +483,7 @@ func TestActionTemplateFunctions(t *testing.T) {
 				"git_web_url", "Convert git URL to HTTPS browse URL",
 				"replace", "Replace matches using pattern",
 				"try", "First successful result, suppresses runtime errors",
+				"with", "Bind values to lambda name bindings",
 			).Suffix("(").Uid("jj", "template-function", "args", "true"),
 		).ToA().Tag("template functions"))
 	})
