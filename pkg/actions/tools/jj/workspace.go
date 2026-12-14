@@ -6,9 +6,9 @@ import (
 	"github.com/carapace-sh/carapace"
 )
 
-// ActionWorkspaces completes workspace names as revset symbols (<name>@).
+// ActionWorkspaces completes workspace names.
 //
-//	default@ (commit message)
+//	default (commit message)
 func ActionWorkspaces() carapace.Action {
 	return actionExecJJ("workspace", "list", "-T", `name ++ "\t" ++ target.description().first_line() ++ "\n"`)(func(output []byte) carapace.Action {
 		lines := strings.Split(string(output), "\n")
@@ -23,7 +23,7 @@ func ActionWorkspaces() carapace.Action {
 			if !ok {
 				continue
 			}
-			vals = append(vals, strings.TrimSpace(name)+"@", strings.TrimSpace(desc))
+			vals = append(vals, strings.TrimSpace(name), strings.TrimSpace(desc))
 		}
 		if len(vals) == 0 {
 			return carapace.ActionValues()
