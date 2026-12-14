@@ -636,6 +636,6 @@ func actionRevsetArg(opts RevOpts) carapace.Action {
 		ActionRevsetPatterns().Suffix(":"),
 		ActionSpecialSymbols(),
 		ActionRevsetAliases(true),
-		ActionWorkspaces(),
+		ActionWorkspaces().Suffix("@"),
 	).ToA()
 }
