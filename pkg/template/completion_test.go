@@ -701,20 +701,20 @@ func TestCompletionRevsetFunctionChaining(t *testing.T) {
 }
 
 func TestMethodReturnTypeOptionDelegation(t *testing.T) {
-	if rt := methodReturnType("Option<TreeValue>", "object_id"); rt != "String" {
+	if rt := jjVocabulary().methodReturnType("Option<TreeValue>", "object_id"); rt != "String" {
 		t.Errorf("expected String via Option delegation, got %q", rt)
 	}
-	if rt := methodReturnType("Option<Commit>", "description"); rt != "String" {
+	if rt := jjVocabulary().methodReturnType("Option<Commit>", "description"); rt != "String" {
 		t.Errorf("expected String via Option delegation, got %q", rt)
 	}
-	if rt := methodReturnType("List<Option<Commit>>", "first"); rt != "Option<Option<Commit>>" {
+	if rt := jjVocabulary().methodReturnType("List<Option<Commit>>", "first"); rt != "Option<Option<Commit>>" {
 		t.Errorf("expected Option<Option<Commit>>, got %q", rt)
 	}
-	if rt := globalFunctionReturnType("revset"); rt != "List<Commit>" {
+	if rt := jjVocabulary().globalFunctionReturnType("revset"); rt != "List<Commit>" {
 		t.Errorf("expected List<Commit> for revset, got %q", rt)
 	}
 	// with() (jj 0.48.0+) returns the lambda body's type, unknown statically.
-	if rt := globalFunctionReturnType("with"); rt != "" {
+	if rt := jjVocabulary().globalFunctionReturnType("with"); rt != "" {
 		t.Errorf("expected empty return type for with, got %q", rt)
 	}
 	if _, ok := typeMethods["AnnotationLine"]["hunk_index"]; !ok {
@@ -765,19 +765,19 @@ func TestCompletionMapAfterComma(t *testing.T) {
 }
 
 func TestMethodReturnTypeListOption(t *testing.T) {
-	if rt := methodReturnType("List<Commit>", "first"); rt != "Option<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "first"); rt != "Option<Commit>" {
 		t.Errorf("expected Option<Commit>, got %q", rt)
 	}
-	if rt := methodReturnType("List<Commit>", "get"); rt != "Option<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "get"); rt != "Option<Commit>" {
 		t.Errorf("expected Option<Commit> for get, got %q", rt)
 	}
-	if rt := methodReturnType("List<Commit>", "reverse"); rt != "List<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "reverse"); rt != "List<Commit>" {
 		t.Errorf("expected List<Commit> for reverse, got %q", rt)
 	}
-	if rt := methodReturnType("List<Trailer>", "contains_key"); rt != "Boolean" {
+	if rt := jjVocabulary().methodReturnType("List<Trailer>", "contains_key"); rt != "Boolean" {
 		t.Errorf("expected Boolean for contains_key, got %q", rt)
 	}
-	if rt := methodReturnType("AnyList", "join"); rt != "Template" {
+	if rt := jjVocabulary().methodReturnType("AnyList", "join"); rt != "Template" {
 		t.Errorf("expected Template for AnyList join, got %q", rt)
 	}
 }

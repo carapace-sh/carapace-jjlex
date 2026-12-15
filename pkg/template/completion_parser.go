@@ -3,9 +3,18 @@ package template
 // ParseForCompletion parses a partial template expression and returns a
 // CompletionContext describing what is expected at the end of the input.
 // The optional selfType configures the top-level self type (default: Commit).
+// It uses the built-in vocabulary for jj's template language.
 func ParseForCompletion(input string, selfType ...string) *CompletionContext {
+	return ParseForCompletionDialect(input, jjVocabulary(), selfType...)
+}
+
+// ParseForCompletionDialect parses a partial template expression with a custom
+// vocabulary and returns a CompletionContext describing what is expected at
+// the end of the input. The optional selfType configures the top-level self
+// type (default: Commit).
+func ParseForCompletionDialect(input string, vocab *Vocabulary, selfType ...string) *CompletionContext {
 	self := "Commit"
-	if len(selfType) > 0 && selfType[0] != "" {
+	if len(selfType) > 0 {
 		self = selfType[0]
 	}
 
@@ -15,8 +24,9 @@ func ParseForCompletion(input string, selfType ...string) *CompletionContext {
 		pos:          0,
 		cursor:       cursor,
 		ctx:          &CompletionContext{},
+		vocab:        vocab,
 		selfType:     self,
-		selfKeywords: SelfKeywords(self),
+		selfKeywords: vocab.selfKeywords(self),
 	}
 	p.skipWS()
 	p.parseTemplateComp()
@@ -54,6 +64,7 @@ type compParser struct {
 	pendingLambdaType string
 	selfType          string
 	selfKeywords      map[string]string
+	vocab             *Vocabulary
 }
 
 type funcParseState struct {

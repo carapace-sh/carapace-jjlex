@@ -267,7 +267,7 @@ func (p *compParser) parseTermComp() {
 				return
 			}
 			if p.peek() == '(' && isFunctionName(ident) {
-				methodReturn := methodReturnType(savedType, ident)
+				methodReturn := p.vocab.methodReturnType(savedType, ident)
 				p.currentType = methodReturn
 				// If this is a list method that takes a lambda (map/filter/any/all),
 				// the lambda parameter's type is the list's element type.
@@ -632,7 +632,7 @@ func (p *compParser) parseIdentFuncOrPatternComp() {
 	// Function call (function names cannot contain dashes)
 	baseIdent := p.input[identStart:baseIdentEnd]
 	if p.peek() == '(' && isFunctionName(baseIdent) {
-		funcReturn := globalFunctionReturnType(baseIdent)
+		funcReturn := p.vocab.globalFunctionReturnType(baseIdent)
 		p.currentType = funcReturn
 		p.pos = baseIdentEnd
 		p.parseFunctionCallComp(baseIdent, false, nil)
