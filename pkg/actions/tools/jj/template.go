@@ -2,11 +2,65 @@ package jj
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/carapace-sh/carapace"
 	"github.com/carapace-sh/carapace-jjlex/pkg/template"
 )
+
+// TemplateFunction describes a template global function of the template
+// language.
+type TemplateFunction struct {
+	// Name is the function name.
+	Name string
+	// Description completes the function in the value description column.
+	Description string
+	// Args is true when the function takes arguments.
+	Args bool
+}
+
+// TemplateFunctions contains jj's template global functions.
+var TemplateFunctions = map[string]TemplateFunction{
+	"true":                {Name: "true", Description: "Boolean true literal"},
+	"false":               {Name: "false", Description: "Boolean false literal"},
+	"fill":                {Name: "fill", Description: "Fill lines at width", Args: true},
+	"indent":              {Name: "indent", Description: "Indent non-empty lines with prefix", Args: true},
+	"pad_start":           {Name: "pad_start", Description: "Left-justify with fill chars", Args: true},
+	"pad_end":             {Name: "pad_end", Description: "Right-justify with fill chars", Args: true},
+	"pad_centered":        {Name: "pad_centered", Description: "Center with fill chars", Args: true},
+	"truncate_start":      {Name: "truncate_start", Description: "Truncate from start", Args: true},
+	"truncate_end":        {Name: "truncate_end", Description: "Truncate from end", Args: true},
+	"hash":                {Name: "hash", Description: "Hash and return hex digest", Args: true},
+	"label":               {Name: "label", Description: "Apply color label", Args: true},
+	"hyperlink":           {Name: "hyperlink", Description: "Render OSC 8 hyperlink", Args: true},
+	"raw_escape_sequence": {Name: "raw_escape_sequence", Description: "Preserve escape sequences", Args: true},
+	"stringify":           {Name: "stringify", Description: "Format content to string", Args: true},
+	"json":                {Name: "json", Description: "Serialize to JSON", Args: true},
+	"if":                  {Name: "if", Description: "Conditional evaluation", Args: true},
+	"coalesce":            {Name: "coalesce", Description: "First non-empty content", Args: true},
+	"concat":              {Name: "concat", Description: "Concatenate all", Args: true},
+	"join":                {Name: "join", Description: "Insert separator between items", Args: true},
+	"separate":            {Name: "separate", Description: "Insert separator between non-empty items", Args: true},
+	"surround":            {Name: "surround", Description: "Wrap non-empty content", Args: true},
+	"config":              {Name: "config", Description: "Look up config value", Args: true},
+	"revset":              {Name: "revset", Description: "Evaluate a revset expression", Args: true},
+	"git_web_url":         {Name: "git_web_url", Description: "Convert git URL to HTTPS browse URL", Args: true},
+	"replace":             {Name: "replace", Description: "Replace matches using pattern", Args: true},
+	"try":                 {Name: "try", Description: "First successful result, suppresses runtime errors", Args: true},
+	"with":                {Name: "with", Description: "Bind values to lambda name bindings", Args: true},
+}
+
+// ActionTemplateFunction completes a single template function value,
+// identified by the given documentation app (e.g. "jj").
+func ActionTemplateFunction(app string, fn TemplateFunction) carapace.Action {
+	action := carapace.ActionValuesDescribed(fn.Name, fn.Description).
+		Uid(app, "template-function", "args", strconv.FormatBool(fn.Args))
+	if fn.Args {
+		action = action.Suffix("(")
+	}
+	return action
+}
 
 // ActionTemplateFunctions completes template global function names.
 //
@@ -14,40 +68,39 @@ import (
 //	label (apply color label)
 func ActionTemplateFunctions() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
-		noArgs := carapace.ActionValuesDescribed(
-			"true", "Boolean true literal",
-			"false", "Boolean false literal",
-		).Uid("jj", "template-function", "args", "false")
-
-		withArgs := carapace.ActionValuesDescribed(
-			"fill", "Fill lines at width",
-			"indent", "Indent non-empty lines with prefix",
-			"pad_start", "Left-justify with fill chars",
-			"pad_end", "Right-justify with fill chars",
-			"pad_centered", "Center with fill chars",
-			"truncate_start", "Truncate from start",
-			"truncate_end", "Truncate from end",
-			"hash", "Hash and return hex digest",
-			"label", "Apply color label",
-			"hyperlink", "Render OSC 8 hyperlink",
-			"raw_escape_sequence", "Preserve escape sequences",
-			"stringify", "Format content to string",
-			"json", "Serialize to JSON",
-			"if", "Conditional evaluation",
-			"coalesce", "First non-empty content",
-			"concat", "Concatenate all",
-			"join", "Insert separator between items",
-			"separate", "Insert separator between non-empty items",
-			"surround", "Wrap non-empty content",
-			"config", "Look up config value",
-			"revset", "Evaluate a revset expression",
-			"git_web_url", "Convert git URL to HTTPS browse URL",
-			"replace", "Replace matches using pattern",
-			"try", "First successful result, suppresses runtime errors",
-			"with", "Bind values to lambda name bindings",
-		).Uid("jj", "template-function", "args", "true")
-
-		return carapace.Batch(noArgs, withArgs.Suffix("(")).ToA()
+		batch := carapace.Batch()
+		for _, fn := range []TemplateFunction{
+			TemplateFunctions["true"],
+			TemplateFunctions["false"],
+			TemplateFunctions["fill"],
+			TemplateFunctions["indent"],
+			TemplateFunctions["pad_start"],
+			TemplateFunctions["pad_end"],
+			TemplateFunctions["pad_centered"],
+			TemplateFunctions["truncate_start"],
+			TemplateFunctions["truncate_end"],
+			TemplateFunctions["hash"],
+			TemplateFunctions["label"],
+			TemplateFunctions["hyperlink"],
+			TemplateFunctions["raw_escape_sequence"],
+			TemplateFunctions["stringify"],
+			TemplateFunctions["json"],
+			TemplateFunctions["if"],
+			TemplateFunctions["coalesce"],
+			TemplateFunctions["concat"],
+			TemplateFunctions["join"],
+			TemplateFunctions["separate"],
+			TemplateFunctions["surround"],
+			TemplateFunctions["config"],
+			TemplateFunctions["revset"],
+			TemplateFunctions["git_web_url"],
+			TemplateFunctions["replace"],
+			TemplateFunctions["try"],
+			TemplateFunctions["with"],
+		} {
+			batch = append(batch, ActionTemplateFunction("jj", fn))
+		}
+		return batch.ToA()
 	}).Tag("template functions")
 }
 
@@ -140,17 +193,41 @@ func ActionConfigListTemplates() carapace.Action {
 	})
 }
 
-func actionTemplateContext(ctx *template.CompletionContext, value string, expression carapace.Action) carapace.Action {
+// TemplateContextHooks supplies dialect-specific completion for template
+// positions that depend on the dialect's vocabulary. A nil hook completes
+// nothing for its position.
+type TemplateContextHooks struct {
+	// PatternValue completes the value of a string pattern such as `glob:…`.
+	PatternValue func(ctx *template.CompletionContext) carapace.Action
+	// Methods completes method names for a template type.
+	Methods func(typeName string) carapace.Action
+	// FunctionArg completes the arguments of a function call.
+	FunctionArg func(ctx *template.CompletionContext) carapace.Action
+}
+
+// ActionTemplateContext dispatches completion for a template position,
+// mirroring the completion context produced by the parser. Grammar-level
+// positions (operators, map literals, closing brackets) are handled here;
+// vocabulary-dependent positions are delegated to the hooks.
+func ActionTemplateContext(ctx *template.CompletionContext, value string, expression carapace.Action, hooks TemplateContextHooks) carapace.Action {
+	none := func() carapace.Action { return carapace.ActionValues() }
+
 	prefix := value[:len(value)-len(ctx.PartialIdent)]
 	if ctx.StringQuote != 0 {
 		prefix = value[:len(value)-len(ctx.PartialString)]
 	}
 
 	if ctx.InPattern {
-		return actionForTemplatePatternValue(ctx).Prefix(prefix)
+		if hooks.PatternValue == nil {
+			return none()
+		}
+		return hooks.PatternValue(ctx).Prefix(prefix)
 	}
 	if ctx.MethodType != "" {
-		return ActionTemplateTypeMethods(ctx.MethodType).Prefix(prefix)
+		if hooks.Methods == nil {
+			return none()
+		}
+		return hooks.Methods(ctx.MethodType).Prefix(prefix)
 	}
 	if expectsTemplateToken(ctx, template.ExpectedMapArrow) || expectsTemplateToken(ctx, template.ExpectedClosingBrace) {
 		var tokens []string
@@ -173,7 +250,10 @@ func actionTemplateContext(ctx *template.CompletionContext, value string, expres
 		return batch.ToA()
 	}
 	if ctx.Function != nil {
-		return actionForTemplateFunctionArg(ctx).Prefix(prefix)
+		if hooks.FunctionArg == nil {
+			return none()
+		}
+		return hooks.FunctionArg(ctx).Prefix(prefix)
 	}
 	if expectsTemplateToken(ctx, template.ExpectedExpression) && expectsTemplateToken(ctx, template.ExpectedOperator) {
 		return carapace.Batch(
@@ -200,6 +280,16 @@ func actionTemplateContext(ctx *template.CompletionContext, value string, expres
 		return carapace.ActionValues("|").Prefix(prefix)
 	}
 	return expression.Prefix(prefix)
+}
+
+// actionTemplateContext dispatches completion for a template position with
+// jj's vocabulary hooks.
+func actionTemplateContext(ctx *template.CompletionContext, value string, expression carapace.Action) carapace.Action {
+	return ActionTemplateContext(ctx, value, expression, TemplateContextHooks{
+		PatternValue: actionForTemplatePatternValue,
+		Methods:      ActionTemplateTypeMethods,
+		FunctionArg:  actionForTemplateFunctionArg,
+	})
 }
 
 func actionConfigListTemplate(ctx *template.CompletionContext, value string) carapace.Action {
