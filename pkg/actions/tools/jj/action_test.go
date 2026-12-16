@@ -7,6 +7,7 @@ import (
 	"github.com/carapace-sh/carapace"
 	"github.com/carapace-sh/carapace-jjlex/pkg/fixture"
 	"github.com/carapace-sh/carapace-jjlex/pkg/revset"
+	"github.com/carapace-sh/carapace-jjlex/pkg/template"
 	"github.com/carapace-sh/carapace/pkg/sandbox"
 )
 
@@ -531,6 +532,69 @@ func TestActionTemplateTypeMethodsWorkspaceRef(t *testing.T) {
 			"root", "Root path as Option<FsPath>",
 		).Suffix("()").Uid("jj", "template-method-workspaceref", "args", "false").
 			Tag("template methods"))
+	})
+}
+
+// TestActionTemplateFunctionsIntegrity guards TemplateFunctions against
+// zero-value map lookups: every key must match its entry and every entry
+// must carry a name and description. Only true/false take no arguments.
+func TestActionTemplateFunctionsIntegrity(t *testing.T) {
+	for name, fn := range TemplateFunctions {
+		if fn.Name != name {
+			t.Errorf("key %q maps to entry with Name %q", name, fn.Name)
+		}
+		if fn.Description == "" {
+			t.Errorf("function %q has no description", name)
+		}
+		wantArgs := name != "true" && name != "false"
+		if fn.Args != wantArgs {
+			t.Errorf("function %q: expected Args %v, got %v", name, wantArgs, fn.Args)
+		}
+	}
+}
+
+// TestActionTemplateFunctionsPartialInput verifies filtering and that the
+// suffix "(" is applied for functions with arguments but not for literals.
+func TestActionTemplateFunctionsPartialInput(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action {
+		return ActionTemplateFunctions()
+	})(func(s *sandbox.Sandbox) {
+		s.Run("tru").Expect(carapace.Batch(
+			carapace.ActionValuesDescribed(
+				"true", "Boolean true literal",
+			).Uid("jj", "template-function", "args", "false"),
+			carapace.ActionValuesDescribed(
+				"truncate_end", "Truncate from end",
+				"truncate_start", "Truncate from start",
+			).Suffix("(").Uid("jj", "template-function", "args", "true"),
+		).ToA().Tag("template functions"))
+		s.Run("fil").Expect(carapace.ActionValuesDescribed(
+			"fill", "Fill lines at width",
+		).Suffix("(").Uid("jj", "template-function", "args", "true").Tag("template functions"))
+	})
+}
+
+// TestActionTemplateContextNilHooks verifies that a nil hook completes
+// nothing for its position while grammar-level positions still dispatch.
+func TestActionTemplateContextNilHooks(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action {
+		return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
+			ctx := &template.CompletionContext{PartialIdent: c.Value}
+			switch c.Value {
+			case "pattern":
+				ctx.InPattern = true
+				ctx.PatternName = "glob"
+			case "method":
+				ctx.MethodType = "Commit"
+			case "function":
+				ctx.Function = &template.FunctionContext{Name: "fill"}
+			}
+			return ActionTemplateContext(ctx, c.Value, carapace.ActionValues("expr"), TemplateContextHooks{})
+		})
+	})(func(s *sandbox.Sandbox) {
+		s.Run("pattern").Expect(carapace.ActionValues())
+		s.Run("method").Expect(carapace.ActionValues())
+		s.Run("function").Expect(carapace.ActionValues())
 	})
 }
 

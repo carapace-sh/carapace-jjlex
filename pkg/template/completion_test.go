@@ -1,6 +1,7 @@
 package template
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -698,6 +699,94 @@ func TestCompletionRevsetFunctionChaining(t *testing.T) {
 		t.Errorf("expected MethodType Commit, got %q", ctx.MethodType)
 	}
 	assertHasExpected(t, ctx, ExpectedExpression)
+}
+
+// TestParseForCompletionDialectMatchesBuiltIn guards the built-in path
+// against drift: ParseForCompletion must behave exactly like
+// ParseForCompletionDialect with the built-in vocabulary.
+func TestParseForCompletionDialectMatchesBuiltIn(t *testing.T) {
+	inputs := []string{
+		"", "self", "self.", "self.description",
+		"description",
+		"label(", "label(x, ",
+		"json({\"a\": ",
+		"revset(\"mai",
+		"concat(x ++ ",
+	}
+	for _, input := range inputs {
+		want := ParseForCompletion(input)
+		got := ParseForCompletionDialect(input, jjVocabulary())
+		if !reflect.DeepEqual(want, got) {
+			t.Errorf("input %q: built-in and dialect dispatch differ\nwant %+v\ngot  %+v", input, want, got)
+		}
+	}
+}
+
+// TestParseForCompletionDialectEndToEnd verifies that a custom vocabulary
+// drives method-call typing through the completion parser, including
+// Option/List delegation, and that keywords are derived for dialect types.
+func TestParseForCompletionDialectEndToEnd(t *testing.T) {
+	vocab := &Vocabulary{
+		TypeMethods: map[string]map[string]Method{
+			"Ticket": {
+				"title":   {Return: "String", NoArgs: true},
+				"labels":  {Return: "List<Label>", NoArgs: true},
+				"created": {Return: "Timestamp", NoArgs: true},
+			},
+			"Label": {
+				"name": {Return: "String", NoArgs: true},
+			},
+			"Timestamp": {
+				"ago":    {Return: "String", NoArgs: true},
+				"format": {Return: "String"},
+			},
+		},
+		SelfKeywords: map[string]map[string]string{
+			"Ticket": {"title": "String", "labels": "List<Label>", "created": "Timestamp"},
+		},
+	}
+	tests := []struct {
+		input      string
+		methodType string
+	}{
+		{"self.", "Ticket"},
+		{"self.title.", "String"},
+		{"self.labels.", "List<Label>"},
+		{"self.labels.first.", "Option<Label>"},
+		{"self.labels.first.name.", "String"},
+		{"self.created.", "Timestamp"},
+	}
+	for _, tt := range tests {
+		ctx := ParseForCompletionDialect(tt.input, vocab, "Ticket")
+		if ctx.MethodType != tt.methodType {
+			t.Errorf("input %q: expected MethodType %q, got %q", tt.input, tt.methodType, ctx.MethodType)
+		}
+	}
+	if kw := vocab.selfKeywords("Label"); !reflect.DeepEqual(kw, map[string]string{"name": "String"}) {
+		t.Errorf("expected derived Label keywords, got %v", kw)
+	}
+}
+
+// TestCompletionSelfKeywordChaining verifies method completion after
+// keyword and zero-arg method calls without parentheses.
+func TestCompletionSelfKeywordChaining(t *testing.T) {
+	tests := []struct {
+		input      string
+		methodType string
+	}{
+		{"self.", "Commit"},
+		{"self.description.", "String"},
+		{"self.description.upper.", "String"},
+		{"self.bookmarks.first.", "Option<CommitRef>"},
+		{"self.bookmarks.first.name.", "RefSymbol"},
+		{"self.trailers.first.", "Option<Trailer>"},
+	}
+	for _, tt := range tests {
+		ctx := ParseForCompletion(tt.input)
+		if ctx.MethodType != tt.methodType {
+			t.Errorf("input %q: expected MethodType %q, got %q", tt.input, tt.methodType, ctx.MethodType)
+		}
+	}
 }
 
 func TestMethodReturnTypeOptionDelegation(t *testing.T) {

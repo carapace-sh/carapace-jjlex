@@ -280,6 +280,22 @@ func (p *compParser) parseTermComp() {
 				// method's return type so subsequent method chaining
 				// (e.g. config("x").as_string().upper()) tracks correctly.
 				p.currentType = methodReturn
+			} else if savedType == p.selfType {
+				if kt, ok := p.selfKeywords[ident]; ok {
+					// Keyword without parentheses (e.g. `self.description`
+					// followed by a dot): type it from the self keywords.
+					p.currentType = kt
+					continue
+				}
+				p.pos = saved
+				p.currentType = savedType
+				return
+			} else if rt := p.vocab.methodReturnType(savedType, ident); rt != "" {
+				// Zero-arg method called without parentheses (e.g.
+				// `self.labels.first` followed by a dot): type it and
+				// continue so method completion chains through it.
+				p.currentType = rt
+				continue
 			} else {
 				p.pos = saved
 				p.currentType = savedType
