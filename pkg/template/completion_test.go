@@ -789,6 +789,30 @@ func TestCompletionSelfKeywordChaining(t *testing.T) {
 	}
 }
 
+// TestCompletionAfterCompletedFunctionCall verifies that the function
+// context is cleared once a call's closing paren is consumed: operators
+// become valid again and the context reverts to the enclosing call.
+func TestCompletionAfterCompletedFunctionCall(t *testing.T) {
+	if ctx := ParseForCompletion("description.upper()"); ctx.Function != nil {
+		t.Errorf("expected no function context after completed call, got %q", ctx.Function.Name)
+	}
+	assertHasExpected(t, ParseForCompletion("description.upper()"), ExpectedOperator)
+
+	if ctx := ParseForCompletion("description.upper() ++"); ctx.Function != nil {
+		t.Errorf("expected no function context after completed call, got %q", ctx.Function.Name)
+	}
+	ctx := ParseForCompletion("description.upper() ++")
+	assertHasExpected(t, ctx, ExpectedExpression)
+	assertHasOperator(t, ctx, "++")
+
+	// Nested complete call: context reverts to the enclosing call.
+	ctx = ParseForCompletion("label(description.upper(), ")
+	if ctx.Function == nil || ctx.Function.Name != "label" || ctx.Function.ArgIndex != 1 {
+		t.Errorf("expected enclosing label context with ArgIndex 1, got %+v", ctx.Function)
+	}
+	assertHasExpected(t, ctx, ExpectedExpression)
+}
+
 func TestMethodReturnTypeOptionDelegation(t *testing.T) {
 	if rt := jjVocabulary().methodReturnType("Option<TreeValue>", "object_id"); rt != "String" {
 		t.Errorf("expected String via Option delegation, got %q", rt)

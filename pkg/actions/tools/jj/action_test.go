@@ -616,6 +616,26 @@ func TestActionTemplatesMapStart(t *testing.T) {
 	})
 }
 
+// TestActionTemplatesAfterCompletedMethodCall verifies that a completed
+// zero-arg method call dispatches to the operator/expression branch instead
+// of the stale function-argument branch.
+func TestActionTemplatesAfterCompletedMethodCall(t *testing.T) {
+	sandbox.Action(t, func() carapace.Action {
+		return ActionCommitTemplates()
+	})(func(s *sandbox.Sandbox) {
+		s.Run(`description.upper()`).Expect(ActionTemplateOperators().NoSpace().Prefix(`description.upper()`))
+		s.Run(`description.upper() +`).Expect(carapace.Batch(
+			carapace.Batch(
+				ActionTemplateFunctions(),
+				ActionCommitKeywords(),
+				carapace.ActionValuesDescribed("self", "Current context object (Commit)").Uid("jj", "template-keyword", "name", "self"),
+				ActionStringPatterns().Suffix(":"),
+			).ToA().NoSpace(),
+			ActionTemplateOperators().NoSpace(),
+		).ToA().NoSpace().Prefix(`description.upper() +`))
+	})
+}
+
 func TestActionTemplateKeywordArgs(t *testing.T) {
 	sandbox.Action(t, func() carapace.Action {
 		return ActionTemplateKeywordArgs("fill")

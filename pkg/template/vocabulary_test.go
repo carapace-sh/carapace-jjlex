@@ -82,10 +82,10 @@ func TestCheckVocabulary(t *testing.T) {
 	vocab := &Vocabulary{
 		TypeMethods: map[string]map[string]Method{
 			"Ticket": {
-				"title": {Return: "InlineMarkdown", NoArgs: true},
+				"title":  {Return: "InlineMarkdown", NoArgs: true},
 				"labels": {Return: "List<Label>", NoArgs: true},
 			},
-			"Label": {"name": {Return: "String", NoArgs: true}},
+			"Label":          {"name": {Return: "String", NoArgs: true}},
 			"InlineMarkdown": {"len": {Return: "Integer", NoArgs: true}},
 			"Account":        {"handle": {Return: "String", NoArgs: true}},
 		},

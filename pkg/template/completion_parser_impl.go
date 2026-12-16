@@ -818,5 +818,25 @@ func (p *compParser) parseFunctionCallComp(name string, isMethod bool, methodObj
 	}
 	if p.peek() == ')' {
 		p.advance()
+		p.exitFunctionContext()
 	}
+}
+
+// exitFunctionContext marks the current function call as completed: the
+// cursor moved past its closing paren, so the reported context reverts to
+// the enclosing call (or none at top level) instead of staying stale.
+func (p *compParser) exitFunctionContext() {
+	if len(p.funcStack) > 1 {
+		fs := p.funcStack[len(p.funcStack)-2]
+		p.ctx.Function = &FunctionContext{
+			Name:         fs.name,
+			IsMethod:     fs.isMethod,
+			MethodObject: fs.methodObj,
+			ArgIndex:     fs.argIndex,
+			Args:         fs.args,
+			KeywordArgs:  fs.keywordArgs,
+		}
+		return
+	}
+	p.ctx.Function = nil
 }
