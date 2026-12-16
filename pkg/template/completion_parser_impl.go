@@ -267,7 +267,7 @@ func (p *compParser) parseTermComp() {
 				return
 			}
 			if p.peek() == '(' && isFunctionName(ident) {
-				methodReturn := methodReturnType(savedType, ident)
+				methodReturn := p.vocab.methodReturnType(savedType, ident)
 				p.currentType = methodReturn
 				// If this is a list method that takes a lambda (map/filter/any/all),
 				// the lambda parameter's type is the list's element type.
@@ -280,6 +280,22 @@ func (p *compParser) parseTermComp() {
 				// method's return type so subsequent method chaining
 				// (e.g. config("x").as_string().upper()) tracks correctly.
 				p.currentType = methodReturn
+			} else if savedType == p.selfType {
+				if kt, ok := p.selfKeywords[ident]; ok {
+					// Keyword without parentheses (e.g. `self.description`
+					// followed by a dot): type it from the self keywords.
+					p.currentType = kt
+					continue
+				}
+				p.pos = saved
+				p.currentType = savedType
+				return
+			} else if rt := p.vocab.methodReturnType(savedType, ident); rt != "" {
+				// Zero-arg method called without parentheses (e.g.
+				// `self.labels.first` followed by a dot): type it and
+				// continue so method completion chains through it.
+				p.currentType = rt
+				continue
 			} else {
 				p.pos = saved
 				p.currentType = savedType
@@ -632,7 +648,7 @@ func (p *compParser) parseIdentFuncOrPatternComp() {
 	// Function call (function names cannot contain dashes)
 	baseIdent := p.input[identStart:baseIdentEnd]
 	if p.peek() == '(' && isFunctionName(baseIdent) {
-		funcReturn := globalFunctionReturnType(baseIdent)
+		funcReturn := p.vocab.globalFunctionReturnType(baseIdent)
 		p.currentType = funcReturn
 		p.pos = baseIdentEnd
 		p.parseFunctionCallComp(baseIdent, false, nil)
@@ -802,5 +818,25 @@ func (p *compParser) parseFunctionCallComp(name string, isMethod bool, methodObj
 	}
 	if p.peek() == ')' {
 		p.advance()
+		p.exitFunctionContext()
 	}
+}
+
+// exitFunctionContext marks the current function call as completed: the
+// cursor moved past its closing paren, so the reported context reverts to
+// the enclosing call (or none at top level) instead of staying stale.
+func (p *compParser) exitFunctionContext() {
+	if len(p.funcStack) > 1 {
+		fs := p.funcStack[len(p.funcStack)-2]
+		p.ctx.Function = &FunctionContext{
+			Name:         fs.name,
+			IsMethod:     fs.isMethod,
+			MethodObject: fs.methodObj,
+			ArgIndex:     fs.argIndex,
+			Args:         fs.args,
+			KeywordArgs:  fs.keywordArgs,
+		}
+		return
+	}
+	p.ctx.Function = nil
 }

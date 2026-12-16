@@ -1,6 +1,7 @@
 package template
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -700,21 +701,133 @@ func TestCompletionRevsetFunctionChaining(t *testing.T) {
 	assertHasExpected(t, ctx, ExpectedExpression)
 }
 
+// TestParseForCompletionDialectMatchesBuiltIn guards the built-in path
+// against drift: ParseForCompletion must behave exactly like
+// ParseForCompletionDialect with the built-in vocabulary.
+func TestParseForCompletionDialectMatchesBuiltIn(t *testing.T) {
+	inputs := []string{
+		"", "self", "self.", "self.description",
+		"description",
+		"label(", "label(x, ",
+		"json({\"a\": ",
+		"revset(\"mai",
+		"concat(x ++ ",
+	}
+	for _, input := range inputs {
+		want := ParseForCompletion(input)
+		got := ParseForCompletionDialect(input, jjVocabulary())
+		if !reflect.DeepEqual(want, got) {
+			t.Errorf("input %q: built-in and dialect dispatch differ\nwant %+v\ngot  %+v", input, want, got)
+		}
+	}
+}
+
+// TestParseForCompletionDialectEndToEnd verifies that a custom vocabulary
+// drives method-call typing through the completion parser, including
+// Option/List delegation, and that keywords are derived for dialect types.
+func TestParseForCompletionDialectEndToEnd(t *testing.T) {
+	vocab := &Vocabulary{
+		TypeMethods: map[string]map[string]Method{
+			"Ticket": {
+				"title":   {Return: "String", NoArgs: true},
+				"labels":  {Return: "List<Label>", NoArgs: true},
+				"created": {Return: "Timestamp", NoArgs: true},
+			},
+			"Label": {
+				"name": {Return: "String", NoArgs: true},
+			},
+			"Timestamp": {
+				"ago":    {Return: "String", NoArgs: true},
+				"format": {Return: "String"},
+			},
+		},
+		SelfKeywords: map[string]map[string]string{
+			"Ticket": {"title": "String", "labels": "List<Label>", "created": "Timestamp"},
+		},
+	}
+	tests := []struct {
+		input      string
+		methodType string
+	}{
+		{"self.", "Ticket"},
+		{"self.title.", "String"},
+		{"self.labels.", "List<Label>"},
+		{"self.labels.first.", "Option<Label>"},
+		{"self.labels.first.name.", "String"},
+		{"self.created.", "Timestamp"},
+	}
+	for _, tt := range tests {
+		ctx := ParseForCompletionDialect(tt.input, vocab, "Ticket")
+		if ctx.MethodType != tt.methodType {
+			t.Errorf("input %q: expected MethodType %q, got %q", tt.input, tt.methodType, ctx.MethodType)
+		}
+	}
+	if kw := vocab.SelfKeywordsOf("Label"); !reflect.DeepEqual(kw, map[string]string{"name": "String"}) {
+		t.Errorf("expected derived Label keywords, got %v", kw)
+	}
+}
+
+// TestCompletionSelfKeywordChaining verifies method completion after
+// keyword and zero-arg method calls without parentheses.
+func TestCompletionSelfKeywordChaining(t *testing.T) {
+	tests := []struct {
+		input      string
+		methodType string
+	}{
+		{"self.", "Commit"},
+		{"self.description.", "String"},
+		{"self.description.upper.", "String"},
+		{"self.bookmarks.first.", "Option<CommitRef>"},
+		{"self.bookmarks.first.name.", "RefSymbol"},
+		{"self.trailers.first.", "Option<Trailer>"},
+	}
+	for _, tt := range tests {
+		ctx := ParseForCompletion(tt.input)
+		if ctx.MethodType != tt.methodType {
+			t.Errorf("input %q: expected MethodType %q, got %q", tt.input, tt.methodType, ctx.MethodType)
+		}
+	}
+}
+
+// TestCompletionAfterCompletedFunctionCall verifies that the function
+// context is cleared once a call's closing paren is consumed: operators
+// become valid again and the context reverts to the enclosing call.
+func TestCompletionAfterCompletedFunctionCall(t *testing.T) {
+	if ctx := ParseForCompletion("description.upper()"); ctx.Function != nil {
+		t.Errorf("expected no function context after completed call, got %q", ctx.Function.Name)
+	}
+	assertHasExpected(t, ParseForCompletion("description.upper()"), ExpectedOperator)
+
+	if ctx := ParseForCompletion("description.upper() ++"); ctx.Function != nil {
+		t.Errorf("expected no function context after completed call, got %q", ctx.Function.Name)
+	}
+	ctx := ParseForCompletion("description.upper() ++")
+	assertHasExpected(t, ctx, ExpectedExpression)
+	assertHasOperator(t, ctx, "++")
+
+	// Nested complete call: context reverts to the enclosing call.
+	ctx = ParseForCompletion("label(description.upper(), ")
+	if ctx.Function == nil || ctx.Function.Name != "label" || ctx.Function.ArgIndex != 1 {
+		t.Errorf("expected enclosing label context with ArgIndex 1, got %+v", ctx.Function)
+	}
+	assertHasExpected(t, ctx, ExpectedExpression)
+}
+
 func TestMethodReturnTypeOptionDelegation(t *testing.T) {
-	if rt := methodReturnType("Option<TreeValue>", "object_id"); rt != "String" {
+	if rt := jjVocabulary().methodReturnType("Option<TreeValue>", "object_id"); rt != "String" {
 		t.Errorf("expected String via Option delegation, got %q", rt)
 	}
-	if rt := methodReturnType("Option<Commit>", "description"); rt != "String" {
+	if rt := jjVocabulary().methodReturnType("Option<Commit>", "description"); rt != "String" {
 		t.Errorf("expected String via Option delegation, got %q", rt)
 	}
-	if rt := methodReturnType("List<Option<Commit>>", "first"); rt != "Option<Option<Commit>>" {
+	if rt := jjVocabulary().methodReturnType("List<Option<Commit>>", "first"); rt != "Option<Option<Commit>>" {
 		t.Errorf("expected Option<Option<Commit>>, got %q", rt)
 	}
-	if rt := globalFunctionReturnType("revset"); rt != "List<Commit>" {
+	if rt := jjVocabulary().globalFunctionReturnType("revset"); rt != "List<Commit>" {
 		t.Errorf("expected List<Commit> for revset, got %q", rt)
 	}
 	// with() (jj 0.48.0+) returns the lambda body's type, unknown statically.
-	if rt := globalFunctionReturnType("with"); rt != "" {
+	if rt := jjVocabulary().globalFunctionReturnType("with"); rt != "" {
 		t.Errorf("expected empty return type for with, got %q", rt)
 	}
 	if _, ok := typeMethods["AnnotationLine"]["hunk_index"]; !ok {
@@ -765,19 +878,19 @@ func TestCompletionMapAfterComma(t *testing.T) {
 }
 
 func TestMethodReturnTypeListOption(t *testing.T) {
-	if rt := methodReturnType("List<Commit>", "first"); rt != "Option<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "first"); rt != "Option<Commit>" {
 		t.Errorf("expected Option<Commit>, got %q", rt)
 	}
-	if rt := methodReturnType("List<Commit>", "get"); rt != "Option<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "get"); rt != "Option<Commit>" {
 		t.Errorf("expected Option<Commit> for get, got %q", rt)
 	}
-	if rt := methodReturnType("List<Commit>", "reverse"); rt != "List<Commit>" {
+	if rt := jjVocabulary().methodReturnType("List<Commit>", "reverse"); rt != "List<Commit>" {
 		t.Errorf("expected List<Commit> for reverse, got %q", rt)
 	}
-	if rt := methodReturnType("List<Trailer>", "contains_key"); rt != "Boolean" {
+	if rt := jjVocabulary().methodReturnType("List<Trailer>", "contains_key"); rt != "Boolean" {
 		t.Errorf("expected Boolean for contains_key, got %q", rt)
 	}
-	if rt := methodReturnType("AnyList", "join"); rt != "Template" {
+	if rt := jjVocabulary().methodReturnType("AnyList", "join"); rt != "Template" {
 		t.Errorf("expected Template for AnyList join, got %q", rt)
 	}
 }

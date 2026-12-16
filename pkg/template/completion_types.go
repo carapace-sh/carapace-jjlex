@@ -2,64 +2,6 @@ package template
 
 import "strings"
 
-// methodReturnType returns the template type returned by calling method on the given type.
-// Returns empty string if the type or method is unknown.
-// Handles Option<T> by delegating to the inner type's methods.
-// Handles List<T> by delegating to the generic List type's methods.
-func methodReturnType(typeName, methodName string) string {
-	if m, ok := typeMethods[typeName]; ok {
-		if method, ok := m[methodName]; ok {
-			return method.Return
-		}
-	}
-	// Option<T> delegates methods to T
-	if inner, ok := strings.CutPrefix(typeName, "Option<"); ok {
-		inner = strings.TrimSuffix(inner, ">")
-		return methodReturnType(inner, methodName)
-	}
-	// List-like types delegate to the generic List methods.
-	if inner, ok := listTypeElement(typeName); ok {
-		switch methodName {
-		case "reverse", "skip", "take":
-			if inner == "" {
-				return "List"
-			}
-			return "List<" + inner + ">"
-		case "first", "last", "get":
-			if inner != "" {
-				// get/first/last return Option<T>
-				return "Option<" + inner + ">"
-			}
-		}
-		if method, ok := typeMethods["List"][methodName]; ok && method.Return != "" {
-			return method.Return
-		}
-	}
-	return ""
-}
-
-// listTypeElement returns the element type of a list-like type name.
-func listTypeElement(typeName string) (string, bool) {
-	if inner, ok := strings.CutPrefix(typeName, "List<"); ok {
-		return strings.TrimSuffix(inner, ">"), true
-	}
-	switch typeName {
-	case "ByteStringList":
-		return "ByteString", true
-	case "StringList":
-		return "String", true
-	case "List", "AnyList":
-		return "", true
-	}
-	return "", false
-}
-
-// globalFunctionReturnType returns the template type returned by a global function.
-// Returns empty string if the function is unknown.
-func globalFunctionReturnType(funcName string) string {
-	return globalFuncTypes[funcName]
-}
-
 // isLambdaListMethod returns true if the given method on a list type
 // takes a lambda parameter whose type is the list's element type.
 func isLambdaListMethod(methodName string) bool {
@@ -88,11 +30,8 @@ func listElementType(typeName string) string {
 	return ""
 }
 
-// templateMethod describes a template method's return type and arity.
-type templateMethod struct {
-	Return string
-	NoArgs bool
-}
+// templateMethod is the built-in alias for Method, used by the jj tables.
+type templateMethod = Method
 
 // typeMethods maps type names to their method metadata.
 var typeMethods = map[string]map[string]templateMethod{
@@ -418,28 +357,7 @@ var commitKeywords = map[string]string{
 //
 // List-returning methods are excluded to match jj's template keyword behavior.
 func SelfKeywords(typeName string) map[string]string {
-	if typeName == "" {
-		typeName = "Commit"
-	}
-	if keywords, ok := selfKeywords[typeName]; ok {
-		return keywords
-	}
-
-	methods, ok := typeMethods[typeName]
-	if !ok {
-		return nil
-	}
-
-	keywords := make(map[string]string)
-	for name, method := range methods {
-		if method.NoArgs && isTemplateKeywordReturn(method.Return) {
-			keywords[name] = method.Return
-		}
-	}
-	if len(keywords) == 0 {
-		return nil
-	}
-	return keywords
+	return jjVocabulary().SelfKeywordsOf(typeName)
 }
 
 func isTemplateKeywordReturn(ret string) bool {
