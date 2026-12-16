@@ -16,6 +16,12 @@ type Method struct {
 // return types of global functions. The built-in vocabulary covers jj's
 // template language; other dialects (e.g. tangled) can provide their own via
 // ParseForCompletionDialect.
+//
+// Type names must follow the built-in shape: the `Option<T>` and `List<T>`
+// wrappers (plus the bare `List`, `AnyList`, `StringList`, `ByteStringList`
+// aliases) delegate as in the built-in vocabulary, and `first`, `last`, and
+// `get` always return `Option<T>` for a typed `List<T>` regardless of the
+// declared method entry.
 type Vocabulary struct {
 	// TypeMethods maps a type name to its methods. List<T>, Option<T> and
 	// unknown types delegate as in the built-in vocabulary.

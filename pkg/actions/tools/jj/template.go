@@ -68,37 +68,14 @@ func ActionTemplateFunction(app string, fn TemplateFunction) carapace.Action {
 //	label (apply color label)
 func ActionTemplateFunctions() carapace.Action {
 	return carapace.ActionCallback(func(c carapace.Context) carapace.Action {
+		names := make([]string, 0, len(TemplateFunctions))
+		for name := range TemplateFunctions {
+			names = append(names, name)
+		}
+		slices.Sort(names)
 		batch := carapace.Batch()
-		for _, fn := range []TemplateFunction{
-			TemplateFunctions["true"],
-			TemplateFunctions["false"],
-			TemplateFunctions["fill"],
-			TemplateFunctions["indent"],
-			TemplateFunctions["pad_start"],
-			TemplateFunctions["pad_end"],
-			TemplateFunctions["pad_centered"],
-			TemplateFunctions["truncate_start"],
-			TemplateFunctions["truncate_end"],
-			TemplateFunctions["hash"],
-			TemplateFunctions["label"],
-			TemplateFunctions["hyperlink"],
-			TemplateFunctions["raw_escape_sequence"],
-			TemplateFunctions["stringify"],
-			TemplateFunctions["json"],
-			TemplateFunctions["if"],
-			TemplateFunctions["coalesce"],
-			TemplateFunctions["concat"],
-			TemplateFunctions["join"],
-			TemplateFunctions["separate"],
-			TemplateFunctions["surround"],
-			TemplateFunctions["config"],
-			TemplateFunctions["revset"],
-			TemplateFunctions["git_web_url"],
-			TemplateFunctions["replace"],
-			TemplateFunctions["try"],
-			TemplateFunctions["with"],
-		} {
-			batch = append(batch, ActionTemplateFunction("jj", fn))
+		for _, name := range names {
+			batch = append(batch, ActionTemplateFunction("jj", TemplateFunctions[name]))
 		}
 		return batch.ToA()
 	}).Tag("template functions")

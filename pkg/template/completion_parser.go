@@ -11,10 +11,13 @@ func ParseForCompletion(input string, selfType ...string) *CompletionContext {
 // ParseForCompletionDialect parses a partial template expression with a custom
 // vocabulary and returns a CompletionContext describing what is expected at
 // the end of the input. The optional selfType configures the top-level self
-// type (default: Commit).
+// type (default: Commit). A nil vocabulary falls back to the built-in one.
 func ParseForCompletionDialect(input string, vocab *Vocabulary, selfType ...string) *CompletionContext {
+	if vocab == nil {
+		vocab = jjVocabulary()
+	}
 	self := "Commit"
-	if len(selfType) > 0 {
+	if len(selfType) > 0 && selfType[0] != "" {
 		self = selfType[0]
 	}
 
