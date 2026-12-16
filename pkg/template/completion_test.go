@@ -762,7 +762,7 @@ func TestParseForCompletionDialectEndToEnd(t *testing.T) {
 			t.Errorf("input %q: expected MethodType %q, got %q", tt.input, tt.methodType, ctx.MethodType)
 		}
 	}
-	if kw := vocab.selfKeywords("Label"); !reflect.DeepEqual(kw, map[string]string{"name": "String"}) {
+	if kw := vocab.SelfKeywordsOf("Label"); !reflect.DeepEqual(kw, map[string]string{"name": "String"}) {
 		t.Errorf("expected derived Label keywords, got %v", kw)
 	}
 }

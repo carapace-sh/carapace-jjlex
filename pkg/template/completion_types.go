@@ -357,7 +357,7 @@ var commitKeywords = map[string]string{
 //
 // List-returning methods are excluded to match jj's template keyword behavior.
 func SelfKeywords(typeName string) map[string]string {
-	return jjVocabulary().selfKeywords(typeName)
+	return jjVocabulary().SelfKeywordsOf(typeName)
 }
 
 func isTemplateKeywordReturn(ret string) bool {

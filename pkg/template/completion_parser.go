@@ -29,7 +29,7 @@ func ParseForCompletionDialect(input string, vocab *Vocabulary, selfType ...stri
 		ctx:          &CompletionContext{},
 		vocab:        vocab,
 		selfType:     self,
-		selfKeywords: vocab.selfKeywords(self),
+		selfKeywords: vocab.SelfKeywordsOf(self),
 	}
 	p.skipWS()
 	p.parseTemplateComp()

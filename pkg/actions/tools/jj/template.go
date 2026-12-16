@@ -178,7 +178,12 @@ type TemplateContextHooks struct {
 	PatternValue func(ctx *template.CompletionContext) carapace.Action
 	// Methods completes method names for a template type.
 	Methods func(typeName string) carapace.Action
-	// FunctionArg completes the arguments of a function call.
+	// FunctionArg completes the arguments of a function call. It is
+	// responsible for grammar positions that depend on the dialect's
+	// function set: the closing paren for zero-arg functions, and the `=`
+	// for keyword arguments (the parser sets ExpectedEquals for any partial
+	// identifier in argument position; whether the function accepts keyword
+	// arguments is dialect knowledge).
 	FunctionArg func(ctx *template.CompletionContext) carapace.Action
 }
 

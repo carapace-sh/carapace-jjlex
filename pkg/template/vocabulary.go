@@ -1,6 +1,9 @@
 package template
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Method describes a method's return type and arity.
 type Method struct {
@@ -86,10 +89,11 @@ func (v *Vocabulary) globalFunctionReturnType(funcName string) string {
 	return v.GlobalFuncTypes[funcName]
 }
 
-// selfKeywords returns the zero-arg keyword methods available for a template
-// self type (e.g. `name` in a WorkspaceRef template is equivalent to
-// `self.name()`).
-func (v *Vocabulary) selfKeywords(typeName string) map[string]string {
+// SelfKeywordsOf returns the zero-arg keyword methods available for a
+// template self type (e.g. `name` in a WorkspaceRef template is equivalent
+// to `self.name()`). Falls back to deriving keywords from the type's
+// zero-arg, non-List-returning methods when no curated set exists.
+func (v *Vocabulary) SelfKeywordsOf(typeName string) map[string]string {
 	if typeName == "" {
 		typeName = "Commit"
 	}
@@ -121,4 +125,75 @@ func jjVocabulary() *Vocabulary {
 		SelfKeywords:    selfKeywords,
 		GlobalFuncTypes: globalFuncTypes,
 	}
+}
+
+// knownType reports whether a type name is resolvable in the vocabulary:
+// a primitive, a TypeMethods entry, or Option<T>/List<T> over a resolvable
+// type.
+func (v *Vocabulary) knownType(typeName string) bool {
+	switch typeName {
+	case "", "String", "Boolean", "Integer", "Template", "RefSymbol":
+		// RefSymbol is jj's symbol type; it has no methods (leaf type).
+		return true
+	}
+	if _, ok := v.TypeMethods[typeName]; ok {
+		return true
+	}
+	if inner, ok := strings.CutPrefix(typeName, "Option<"); ok {
+		return v.knownType(strings.TrimSuffix(inner, ">"))
+	}
+	if inner, ok := listTypeElement(typeName); ok {
+		return inner == "" || v.knownType(inner)
+	}
+	return false
+}
+
+// CheckVocabulary reports internal inconsistencies of a vocabulary: return
+// types referencing types that the vocabulary cannot resolve, and curated
+// self keywords without a matching zero-arg method. An empty result means
+// the vocabulary is self-consistent; it says nothing about whether it
+// matches the actual dialect.
+func CheckVocabulary(v *Vocabulary) []error {
+	var errs []error
+	if v == nil {
+		return []error{fmt.Errorf("vocabulary is nil")}
+	}
+
+	checkReturn := func(where, ret string) {
+		if !v.knownType(ret) {
+			errs = append(errs, fmt.Errorf("%s: unresolvable return type %q", where, ret))
+		}
+	}
+
+	for typeName, methods := range v.TypeMethods {
+		for name, method := range methods {
+			checkReturn(fmt.Sprintf("method %s.%s", typeName, name), method.Return)
+		}
+	}
+	for name, ret := range v.GlobalFuncTypes {
+		checkReturn(fmt.Sprintf("global function %s", name), ret)
+	}
+	for selfType, keywords := range v.SelfKeywords {
+		methods := v.TypeMethods[selfType]
+		for name, ret := range keywords {
+			checkReturn(fmt.Sprintf("self keyword %s.%s", selfType, name), ret)
+			if methods != nil {
+				if method, ok := methods[name]; ok {
+					if method.Return != ret {
+						errs = append(errs, fmt.Errorf(
+							"self keyword %s.%s returns %q but method returns %q",
+							selfType, name, ret, method.Return))
+					}
+					if !method.NoArgs {
+						errs = append(errs, fmt.Errorf(
+							"self keyword %s.%s refers to a method that takes arguments", selfType, name))
+					}
+				} else {
+					errs = append(errs, fmt.Errorf(
+						"self keyword %s.%s has no matching method", selfType, name))
+				}
+			}
+		}
+	}
+	return errs
 }
